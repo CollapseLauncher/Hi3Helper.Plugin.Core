@@ -7,6 +7,7 @@ No override is required. Create a throttle context, pass the byte count after re
 ```csharp
 using Hi3Helper.Plugin.Core.Utility;
 using System;
+using System.Buffers;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,15 +16,24 @@ public static class Update4Downloader
 {
     public static async Task CopyAsync(Stream input, Stream output, CancellationToken token)
     {
+        const int bufferSize = 65_536;
+
         nint context = SpeedLimiterService.CreateServiceContext();
         try
         {
-            byte[] buffer = new byte[65_536];
-            int    read;
-            while ((read = await input.ReadAsync(buffer, token)) > 0)
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
+            try
             {
-                await SpeedLimiterService.AddBytesOrWaitAsync(context, read, token);
-                await output.WriteAsync(buffer.AsMemory(0, read), token);
+                int read;
+                while ((read = await input.ReadAsync(buffer.AsMemory(0, bufferSize), token)) > 0)
+                {
+                    await SpeedLimiterService.AddBytesOrWaitAsync(context, read, token);
+                    await output.WriteAsync(buffer.AsMemory(0, read), token);
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
             }
         }
         finally

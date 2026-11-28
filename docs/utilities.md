@@ -135,26 +135,35 @@ finally
 ```csharp
 using Hi3Helper.Plugin.Core.Utility;
 using System;
+using System.Buffers;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
 async Task DownloadAsync(Stream source, Stream dest, CancellationToken token)
 {
+    const int bufferSize = 65_536;
+
     // Create one context per concurrent download stream.
     nint ctx = SpeedLimiterService.CreateServiceContext();
 
     try
     {
-        byte[] buffer = new byte[65_536];
-        int read;
-
-        while ((read = await source.ReadAsync(buffer, token)) > 0)
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
+        try
         {
-            await dest.WriteAsync(buffer.AsMemory(0, read), token);
+            int read;
+            while ((read = await source.ReadAsync(buffer.AsMemory(0, bufferSize), token)) > 0)
+            {
+                await dest.WriteAsync(buffer.AsMemory(0, read), token);
 
-            // Throttle: waits until the launcher's token bucket replenishes.
-            await SpeedLimiterService.AddBytesOrWaitAsync(ctx, read, token);
+                // Throttle: waits until the launcher's token bucket replenishes.
+                await SpeedLimiterService.AddBytesOrWaitAsync(ctx, read, token);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
     finally
@@ -326,10 +335,13 @@ The pointer refers to the string's existing UTF-16 characters. Treat them as rea
 
 Use `fixed (T* pointer = array)` for an array of unmanaged elements. A `Span<T>` or `ReadOnlySpan<T>` over managed storage needs the same protection; creating a span does not pin its backing storage. You can pin a slice so that the native function only receives the intended range.
 
+Prefer `ArrayPool<T>.Shared` for temporary managed buffers. `Rent` can return a larger array than requested, and its contents may not be zero-initialized. Pass only the requested range to the native API, and initialize that range first if the API reads its contents. Renting an array does not pin it. See [ArrayPool\<T\>.Rent](https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1.rent).
+
 The following examples pass a buffer and a struct field to native functions. The function pointers stand for functions resolved by your plugin; match their calling conventions, lengths, and struct layouts to the native API:
 
 ```csharp
 using System;
+using System.Buffers;
 using System.Runtime.InteropServices;
 
 [StructLayout(LayoutKind.Sequential)]
@@ -346,13 +358,25 @@ public sealed class ProgressState
 
 public static class NativeBuffers
 {
-    // A byte[] can also be passed as Span<byte>.
-    public static unsafe void FillBuffer(Span<byte>                                   buffer,
+    public static unsafe void FillBuffer(int                                          length,
                                          delegate* unmanaged[Cdecl]<byte*, int, void> fill)
     {
-        fixed (byte* bufferP = buffer)
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+        try
         {
-            fill(bufferP, buffer.Length);
+            Span<byte> range = buffer.AsSpan(0, length);
+            fixed (byte* bufferP = range)
+            {
+                fill(bufferP, range.Length);
+            }
+
+            // Consume the written range here, before returning the buffer.
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
@@ -367,7 +391,7 @@ public static class NativeBuffers
 }
 ```
 
-`fixed` on `state.Value` pins the containing `ProgressState` object. Both native functions must finish using the pointers before returning. For an empty span, the pointer can be null; the native API must accept that with a zero length, or your wrapper must handle the empty case before calling it.
+`fixed` on `state.Value` pins the containing `ProgressState` object. Both native functions must finish using the pointers before returning. The buffer is returned to the same pool after leaving the `fixed` block; do not access it after returning it. For an empty span, the pointer can be null; the native API must accept that with a zero length, or your wrapper must handle the empty case before calling it.
 
 Stack locals of unmanaged types and `stackalloc` buffers do not need GC pinning, but their pointers must not outlive the stack storage. Allocations from `NativeMemory`, `Mem.Alloc<T>`, or `PluginDisposableMemory<T>` are already outside the managed heap; keep their owner alive and do not free them while native code is using them.
 
@@ -375,36 +399,46 @@ Stack locals of unmanaged types and `stackalloc` buffers do not need GC pinning,
 
 A long-running synchronous call is covered while it remains inside `fixed`. If a native operation keeps a pointer after returning, the pin must remain valid until that operation has finished. Do not return or cache a pointer obtained inside `fixed`, or assume that returning a Task means the native operation has stopped. See the [C# fixed statement documentation](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/fixed) for the scope of the pin.
 
-For example, a plugin-specific asynchronous adapter can keep an array pinned with a `GCHandle`:
+For example, a plugin-specific asynchronous adapter can rent a buffer and keep it pinned with a `GCHandle`:
 
 ```csharp
 using System;
+using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
 public static class NativeBufferLifetime
 {
-    public static async Task UsePinnedBufferAsync<T>(T[]                   buffer,
+    public static async Task UsePinnedBufferAsync<T>(int                   length,
                                                      Func<nint, int, Task> useNativeAsync)
         where T : unmanaged
     {
-        ArgumentNullException.ThrowIfNull(buffer);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
         ArgumentNullException.ThrowIfNull(useNativeAsync);
 
-        GCHandle pinned = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+        T[]      buffer = ArrayPool<T>.Shared.Rent(length);
+        GCHandle pinned = default;
         try
         {
-            await useNativeAsync(pinned.AddrOfPinnedObject(), buffer.Length);
+            // This example provides zero-initialized input to the native operation.
+            buffer.AsSpan(0, length).Clear();
+            pinned = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+            await useNativeAsync(pinned.AddrOfPinnedObject(), length);
         }
         finally
         {
-            pinned.Free();
+            if (pinned.IsAllocated)
+                pinned.Free();
+
+            ArrayPool<T>.Shared.Return(buffer);
         }
     }
 }
 ```
 
-Here, `useNativeAsync` receives an address and an **element count**, and its Task must complete only after native code has stopped using that address. This requirement also applies when the operation fails or is cancelled. If cancellation only requests a stop, wait for the native completion or unregister acknowledgement before completing the Task and releasing the pin.
+Here, `useNativeAsync` receives an address and the requested **element count**, rather than the rented array's capacity. Call the helper with an explicit element type, such as `UsePinnedBufferAsync<byte>(4096, useNativeAsync)`. Consume any output before the adapter's Task completes, since the helper then releases the pin and returns the array to the pool.
+
+The Task must complete only after native code has stopped using that address. This requirement also applies when the operation fails or is cancelled. If cancellation only requests a stop, wait for the native completion or unregister acknowledgement before completing the Task and releasing the pin. Never return a rented array while native code is still using it. For sensitive contents, use `Return(buffer, clearArray: true)` when returning the array.
 
 `GCHandleType.Pinned` keeps the array alive and prevents relocation until `Free()` is called. The same approach can pin a string when a read-only UTF-16 pointer must survive beyond one call. Keep one owner for each handle and release it exactly once after the last use. See [GCHandle.Alloc](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.gchandle.alloc).
 
