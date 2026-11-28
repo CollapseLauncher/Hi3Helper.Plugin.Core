@@ -20,6 +20,8 @@ This guide covers the complete lifecycle of a Collapse Launcher plugin: project 
 
 ## 1. Project setup
 
+Choose either a NuGet package reference or a direct reference to `Hi3Helper.Plugin.Core.csproj`. The project below uses the NuGet package; the alternative project reference is shown after it.
+
 ### `.csproj`
 
 ```xml
@@ -39,7 +41,7 @@ This guide covers the complete lifecycle of a Collapse Launcher plugin: project 
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Hi3Helper.Plugin.Core" Version="*-*" />
+    <PackageReference Include="Hi3Helper.Plugin.Core" Version="0.1.7" />
   </ItemGroup>
 
   <!-- NoReflection build configurations used for full NativeAOT trim -->
@@ -54,6 +56,28 @@ This guide covers the complete lifecycle of a Collapse Launcher plugin: project 
   </PropertyGroup>
 </Project>
 ```
+
+### NuGet package
+
+This example uses [Hi3Helper.Plugin.Core 0.1.7 from NuGet](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/0.1.7). You can also add this reference from your plugin project directory:
+
+```sh
+dotnet add package Hi3Helper.Plugin.Core --version 0.1.7 --source https://api.nuget.org/v3/index.json
+```
+
+The package supports both `net10.0` and `net11.0`. See [Getting Started](getting-started.md#nuget-package) for installation details.
+
+### Project reference
+
+If you prefer to build Core from source, replace the `PackageReference` item above with a `ProjectReference`. For a Core checkout next to your plugin project directory:
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="..\Hi3Helper.Plugin.Core\Hi3Helper.Plugin.Core.csproj" />
+</ItemGroup>
+```
+
+Adjust the path to your checkout and use a compatible target framework. The development project currently targets `net11.0`. Choose one Core reference in the plugin project; the remaining implementation steps apply to either option.
 
 > [!WARNING]
 > **NativeAOT and reflection**: Plugin code must be reflection-free wherever possible. Avoid `Type.GetType`, `Activator.CreateInstance`, or `Assembly.Load` calls. For JSON, use [`System.Text.Json` source generation](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/source-generation) (`JsonSerializerContext`) or low-level `Utf8JsonReader`/`Utf8JsonWriter`.
@@ -690,6 +714,8 @@ For the optional **Hot-Swappable Plugin** feature, see [NativeDllMain Integratio
 
 ## 11. Build configurations
 
+When using the NuGet package, the plugin's `Configuration` selects the corresponding compiled Core variant for its target framework. The package includes all four variants for both `net10.0` and `net11.0`:
+
 | Configuration | `MANUALCOM` | `USELIGHTWEIGHTJSONPARSER` | Notes |
 |---------------|:-----------:|:--------------------------:|-------|
 | `Debug`               |             |             | Standard debug build with reflection |
@@ -699,6 +725,17 @@ For the optional **Hot-Swappable Plugin** feature, see [NativeDllMain Integratio
 
 - `MANUALCOM` switches the COM interop layer from `ComInterfaceMarshaller<T>` to hand-rolled ABI wrappers in the `ABI/` folder.
 - `USELIGHTWEIGHTJSONPARSER` selects explicit JSON parsing in the parts of the library that support it. Source-generated serializers, such as the game-settings serializer, remain available. Use `Utf8JsonReader`/`Utf8JsonWriter` or `JsonDocument` in your own code.
+
+Custom configuration names use the package's `Release` variant by default. To choose a different variant, set `Hi3HelperPluginCoreConfiguration` in your plugin project. For example:
+
+```xml
+<PropertyGroup Condition="'$(Configuration)' == 'Production'">
+  <Hi3HelperPluginCoreConfiguration>ReleaseNoReflection</Hi3HelperPluginCoreConfiguration>
+  <DefineConstants>$(DefineConstants);USELIGHTWEIGHTJSONPARSER;MANUALCOM</DefineConstants>
+</PropertyGroup>
+```
+
+The package selects a precompiled Core assembly; it does not set your plugin's compiler constants or NativeAOT publish options. Keep your plugin's conditional code consistent with the chosen Core variant and use the [publish profile](#10-nativeaot-publishing). With a `ProjectReference`, the Core project is built from source using its own configuration and compiler constants.
 
 ---
 

@@ -17,6 +17,18 @@ dotnet new classlib -n MyGamePlugin -f net11.0
 cd MyGamePlugin
 ```
 
+Choose one of the following ways to reference the Core library: use the published NuGet package, or reference `Hi3Helper.Plugin.Core.csproj` from a local checkout.
+
+### NuGet package
+
+The Core library is available as [Hi3Helper.Plugin.Core 0.1.7 on NuGet](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/0.1.7). The package includes assemblies for .NET 10 and .NET 11; the example below uses .NET 11.
+
+From your plugin project directory, add the package:
+
+```sh
+dotnet add package Hi3Helper.Plugin.Core --version 0.1.7 --source https://api.nuget.org/v3/index.json
+```
+
 Edit the `.csproj` so it looks like this:
 
 ```xml
@@ -33,13 +45,28 @@ Edit the `.csproj` so it looks like this:
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Hi3Helper.Plugin.Core" Version="*-*" />
+    <PackageReference Include="Hi3Helper.Plugin.Core" Version="0.1.7" />
   </ItemGroup>
 </Project>
 ```
 
 > [!NOTE]
-> The project above targets the current Core framework. To use API changes that are not yet available in a package, replace the package reference with a `ProjectReference` to your Core checkout. `Load<MyPlugin>()` reads the plugin assembly version; see [automatic versioning](update7.md#automatic-versioning).
+
+The package selects the Core variant matching `Debug`, `Release`, `DebugNoReflection`, or `ReleaseNoReflection`. See [build configurations](create-plugin.md#11-build-configurations) for custom configuration names and plugin compiler constants.
+
+### Project reference
+
+To develop against a local Core checkout, replace the package reference with a `ProjectReference`. For example, if the Core repository is next to your `MyGamePlugin` directory:
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="..\Hi3Helper.Plugin.Core\Hi3Helper.Plugin.Core.csproj" />
+</ItemGroup>
+```
+
+Use one of these Core references in your plugin project. The development project currently targets `net11.0`; use a compatible plugin target framework when referencing it directly.
+
+`Load<MyPlugin>()` reads the plugin assembly version; see [automatic versioning](update7.md#automatic-versioning).
 
 ## 2. Create your `IPlugin` implementation
 

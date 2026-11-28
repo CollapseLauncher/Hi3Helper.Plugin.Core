@@ -1,6 +1,42 @@
 # Collapse Launcher Plugin Core Library
 This is the main repository of the ``Hi3Helper.Plugin.Core`` library (aka Collapse Launcher Standard Core Plugin Library), broadly used as a base to develop Game Plugin Support system for Collapse, implementing standards of API contracts and core functionalities which are used by both the plugin and the launcher, including: Platform Invocation, COM Interop and Marshalling.
 
+# Using the Core library
+
+Choose either the NuGet package or a direct project reference to build your plugin with Core.
+
+## NuGet package
+
+Install [Hi3Helper.Plugin.Core 0.1.7](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/0.1.7) from your plugin project directory:
+
+```sh
+dotnet add package Hi3Helper.Plugin.Core --version 0.1.7 --source https://api.nuget.org/v3/index.json
+```
+
+Or add the reference to your `.csproj`:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Hi3Helper.Plugin.Core" Version="0.1.7" />
+</ItemGroup>
+```
+
+The package supports .NET 10 and .NET 11 and includes all four Core build variants. See [Getting Started](docs/getting-started.md#nuget-package) for the plugin project settings.
+
+Newly published versions can take time to appear in NuGet search. Use the direct package link or explicit version command above while indexing completes.
+
+## Project reference
+
+To build Core from a local checkout, use this reference in your plugin's `.csproj` instead of the package reference:
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="..\Hi3Helper.Plugin.Core\Hi3Helper.Plugin.Core.csproj" />
+</ItemGroup>
+```
+
+Adjust the path to your checkout. The development project currently targets .NET 11. See the [project-reference setup](docs/getting-started.md#project-reference) for details. Both options use the same plugin implementation steps.
+
 # How to Contribute?
 You can contribute to this library by providing a proposal of new API contracts, or by improving the existing API contract implementation. You can expect some changes in the near future as the existing APIs are still under development.
 

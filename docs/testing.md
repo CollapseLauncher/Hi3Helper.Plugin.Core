@@ -2,6 +2,8 @@
 
 Validate the **published native DLL** as well as the managed build. The guides target this checkout's `net11.0` Core project. An older release can have a different framework or API surface.
 
+The [0.1.7 NuGet package](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/0.1.7) also includes `net10.0` assemblies. See [NuGet setup](getting-started.md#nuget-package) for installation, or [project references](getting-started.md#project-reference) for a source checkout. Validate the target framework and Core variant used by the plugin you publish.
+
 ## Build and publish
 
 From your plugin project:
