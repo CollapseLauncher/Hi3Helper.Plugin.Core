@@ -31,7 +31,9 @@ jobs:
       with:
         dotnet-version: 11.x
 
-    - run: dotnet tool update -g docfx
+    - name: Install or update DocFX
+      working-directory: ${{ runner.temp }}
+      run: dotnet tool update -g docfx
     - run: docfx ./docfx.json
 
     - name: Upload artifact
