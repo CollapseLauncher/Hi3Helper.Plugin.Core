@@ -14,6 +14,7 @@
         <NoWarn>$(NoWarn);CA2256</NoWarn>
         <Version>0.1.7.0</Version>
         <Configurations>Debug;Release;DebugNoReflection;ReleaseNoReflection</Configurations>
+        <IsPackable>false</IsPackable>
     </PropertyGroup>
 
     <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">

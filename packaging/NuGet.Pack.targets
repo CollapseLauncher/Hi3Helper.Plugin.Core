@@ -1,0 +1,65 @@
+<Project>
+    <PropertyGroup Condition="'$(Configuration)' == 'NuGet'">
+        <IsPackable>true</IsPackable>
+        <Optimize>true</Optimize>
+        <PackageId>Hi3Helper.Plugin.Core</PackageId>
+        <Authors>neon-nyan</Authors>
+        <Copyright>Copyright (c) 2026 Collapse Project Team, Kemal Setya Adhi ($(Authors))</Copyright>
+        <Description>API contracts, COM interop and utilities for Collapse Launcher plugins.</Description>
+        <PackageProjectUrl>https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core</PackageProjectUrl>
+        <RepositoryUrl>$(PackageProjectUrl)</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageIcon>icon.png</PackageIcon>
+        <PackageTags>CollapseLauncher;Collapse Launcher;Collapse;Hi3Helper.Plugin.Core;plugins</PackageTags>
+        <IncludeSymbols Condition="'$(IncludeSymbols)' == ''">true</IncludeSymbols>
+        <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+        <!-- References are supplied by the package's configuration-aware targets. -->
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+        <NoWarn>$(NoWarn);NU5100</NoWarn>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_PackNuGetVariants</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(Configuration)' == 'NuGet'">
+        <!-- The cross-targeting outer build has no default None items to update. -->
+        <None Remove="packaging\README.md;LICENSE;icon.png" />
+        <None Include="$(MSBuildProjectDirectory)\icon.png" Pack="true" PackagePath="" />
+        <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
+        <None Include="$(MSBuildProjectDirectory)\LICENSE" Pack="true" PackagePath="" />
+    </ItemGroup>
+
+    <Target Name="_PackNuGetVariants">
+        <ItemGroup>
+            <_NuGetVariant Include="Debug;Release;DebugNoReflection;ReleaseNoReflection" />
+            <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)Hi3Helper.Plugin.Core.targets"
+                                    PackagePath="buildTransitive/$(TargetFramework)/Hi3Helper.Plugin.Core.targets" />
+            <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)_._"
+                                    PackagePath="lib/$(TargetFramework)/_._" />
+        </ItemGroup>
+        <PropertyGroup>
+            <_NuGetVariantTargets Condition="'$(NoBuild)' != 'true'">_BuildNuGetVariantFiles</_NuGetVariantTargets>
+            <_NuGetVariantTargets Condition="'$(NoBuild)' == 'true'">_GetNuGetVariantFiles</_NuGetVariantTargets>
+        </PropertyGroup>
+        <MSBuild Projects="$(MSBuildProjectFullPath)"
+                 Targets="$(_NuGetVariantTargets)"
+                 Properties="Configuration=%(_NuGetVariant.Identity);GeneratePackageOnBuild=false;IncludeSymbols=$(IncludeSymbols)"
+                 RemoveProperties="NoBuild">
+            <Output TaskParameter="TargetOutputs" ItemName="TfmSpecificPackageFile" />
+        </MSBuild>
+    </Target>
+
+    <Target Name="_BuildNuGetVariantFiles" DependsOnTargets="Build;_GetNuGetVariantFiles" Returns="@(_NuGetVariantFile)" />
+
+    <Target Name="_GetNuGetVariantFiles" Returns="@(_NuGetVariantFile)">
+        <Error Condition="!Exists('$(TargetPath)')"
+               Text="Missing $(Configuration) assembly: $(TargetPath). Run dotnet pack Hi3Helper.Plugin.Core.Publish.csproj -c NuGet without --no-build to build all four variants." />
+        <Error Condition="'$(IncludeSymbols)' == 'true' And !Exists('$(TargetDir)$(TargetName).pdb')"
+               Text="Missing $(Configuration) symbols: $(TargetDir)$(TargetName).pdb. Run dotnet pack Hi3Helper.Plugin.Core.Publish.csproj -c NuGet without --no-build to generate portable PDBs for all four variants." />
+        <ItemGroup>
+            <_NuGetVariantFile Include="$(TargetPath)" PackagePath="variants/$(Configuration)/$(TargetFramework)/$(TargetFileName)" />
+            <_NuGetVariantFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(IncludeSymbols)' == 'true'"
+                               PackagePath="variants/$(Configuration)/$(TargetFramework)/$(TargetName).pdb" />
+        </ItemGroup>
+    </Target>
+</Project>
