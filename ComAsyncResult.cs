@@ -305,6 +305,7 @@ public struct ComAsyncResult() : IDisposable
 
         if (!IsFaulty && !IsCancelled && IsSuccessful)
         {
+            task.GetAwaiter().GetResult();
             return true; // The Task has completed successfully.
         }
 
