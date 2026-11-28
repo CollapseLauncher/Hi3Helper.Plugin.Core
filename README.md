@@ -1,4 +1,6 @@
 # Collapse Launcher Plugin Core Library
+[![NuGet Downloads](https://img.shields.io/nuget/dt/Hi3Helper.Plugin.Core.svg?style=flat-square)](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/) [![NuGet version](https://img.shields.io/nuget/v/Hi3Helper.Plugin.Core.svg?style=flat-square)](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/)
+
 This is the main repository of the ``Hi3Helper.Plugin.Core`` library (aka Collapse Launcher Standard Core Plugin Library), broadly used as a base to develop Game Plugin Support system for Collapse, implementing standards of API contracts and core functionalities which are used by both the plugin and the launcher, including: Platform Invocation, COM Interop and Marshalling.
 
 # Using the Core library
