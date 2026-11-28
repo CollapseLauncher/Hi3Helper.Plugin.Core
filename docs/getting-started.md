@@ -1,19 +1,19 @@
 # Getting Started
 
-This guide walks you through creating a minimal but fully functional Collapse Launcher plugin from scratch. At the end you will have a NativeAOT-compiled `.dll` that the launcher can load.
+This guide walks you through creating a minimal Collapse Launcher plugin from scratch. At the end you will have a NativeAOT-compiled `.dll` that the launcher can load.
 
 For a deeper look at each piece, see the [full plugin creation guide](create-plugin.md).
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) or later
+- [.NET 11 SDK](https://dotnet.microsoft.com/download) or later
 - A C++ build toolchain (required by NativeAOT linker): [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) with the **Desktop development with C++** workload
 - x64 Windows target (current supported runtime)
 
 ## 1. Create the project
 
 ```sh
-dotnet new classlib -n MyGamePlugin -f net10.0
+dotnet new classlib -n MyGamePlugin -f net11.0
 cd MyGamePlugin
 ```
 
@@ -29,6 +29,7 @@ Edit the `.csproj` so it looks like this:
     <IsAotCompatible>true</IsAotCompatible>
     <InvariantGlobalization>true</InvariantGlobalization>
     <LangVersion>preview</LangVersion>
+    <Version>1.0.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -36,6 +37,9 @@ Edit the `.csproj` so it looks like this:
   </ItemGroup>
 </Project>
 ```
+
+> [!NOTE]
+> The project above targets the current Core framework. To use API changes that are not yet available in a package, replace the package reference with a `ProjectReference` to your Core checkout. `Load<MyPlugin>()` reads the plugin assembly version; see [automatic versioning](update7.md#automatic-versioning).
 
 ## 2. Create your `IPlugin` implementation
 
@@ -51,7 +55,10 @@ using System.Runtime.InteropServices.Marshalling;
 [GeneratedComClass]
 public partial class MyPlugin : PluginBase
 {
-    private static DateTime _creationDate = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime[]     _creationDate = GC.AllocateArray<DateTime>(1, pinned: true);
+    private        readonly MyPresetConfig  _preset      = new();
+
+    static MyPlugin() => _creationDate[0] = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public override void GetPluginName(out string? result)        => result = "My Game Plugin";
     public override void GetPluginDescription(out string? result) => result = "Plugin for My Awesome Game";
@@ -59,7 +66,7 @@ public partial class MyPlugin : PluginBase
 
     public override unsafe void GetPluginCreationDate(out DateTime* result)
     {
-        fixed (DateTime* ptr = &_creationDate)
+        fixed (DateTime* ptr = _creationDate)
             result = ptr;
     }
 
@@ -69,7 +76,7 @@ public partial class MyPlugin : PluginBase
     {
         result = index switch
         {
-            0 => new MyPresetConfig(),
+            0 => _preset,
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
     }
@@ -86,6 +93,8 @@ using Hi3Helper.Plugin.Core.Management.Api;
 using Hi3Helper.Plugin.Core.Management.PresetConfig;
 using System.Collections.Generic;
 using System.Runtime.InteropServices.Marshalling;
+using System.Threading;
+using System.Threading.Tasks;
 
 [GeneratedComClass]
 public partial class MyPresetConfig : PluginPresetConfigBase
@@ -106,20 +115,29 @@ public partial class MyPresetConfig : PluginPresetConfigBase
     public override string  GameMainLanguage          => "en-US";
     public override string  LauncherGameDirectoryName => "MyGame";
 
-    public override GameReleaseChannel  ReleaseChannel    => GameReleaseChannel.Stable;
+    public override GameReleaseChannel  ReleaseChannel     => GameReleaseChannel.Public;
     public override List<string>        SupportedLanguages => ["en-US", "zh-CN", "ja-JP"];
 
-    // Wire up optional sub-systems after they are instantiated in InitializeAsync
+    // Wire up optional sub-systems after they are instantiated in InitAsync
     public override IGameManager?      GameManager      { get; set; }
     public override IGameInstaller?    GameInstaller    { get; set; }
     public override ILauncherApiMedia? LauncherApiMedia { get; set; }
     public override ILauncherApiNews?  LauncherApiNews  { get; set; }
+
+    protected override Task<int> InitAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(0);
+    }
 }
 ```
 
+> [!NOTE]
+> This minimal preset has no game subsystems yet. Override `InitAsync` to replace the base demonstration and add the implementations from the full guide.
+
 ## 4. Register exports and expose the entry point
 
-Create `PluginExports.cs`. This wires up all required function-pointer exports and exposes the single `GetApiExport` entry point that the launcher calls:
+Create `PluginExports.cs`. This wires up all required function-pointer exports and exposes the single `TryGetApiExport` entry point that the launcher calls:
 
 ```csharp
 using Hi3Helper.Plugin.Core;
@@ -138,14 +156,14 @@ public static partial class PluginEntryPoint
     /// <summary>
     /// Single entry point used by the launcher to resolve any plugin function by name.
     /// </summary>
-    [UnmanagedCallersOnly(EntryPoint = "GetApiExport")]
-    public static unsafe int GetApiExport(char* apiName, void** outPtr)
+    [UnmanagedCallersOnly(EntryPoint = "TryGetApiExport", CallConvs = [typeof(CallConvCdecl)])]
+    public static unsafe int TryGetApiExport(char* apiName, void** outPtr)
         => SharedStatic.TryGetApiExportPointer(apiName, outPtr);
 }
 ```
 
 > [!NOTE]
-> `SharedStaticV1Ext<T>` is a subclass of `SharedStatic` that also registers the optional v0.1 extension exports (Discord Rich Presence, locale, etc.). Use plain `SharedStatic` only if you need the absolute minimum export surface.
+> `SharedStaticV1Ext<T>` is a subclass of `SharedStatic` that also registers the optional v0.1 extension exports (game launch, Discord Rich Presence, etc.). Use plain `SharedStatic` only if you need the absolute minimum export surface.
 
 ## 5. Publish with NativeAOT
 
@@ -155,6 +173,7 @@ Add a publish profile at `Properties/PublishProfiles/NativeAOT.pubxml`:
 <Project>
   <PropertyGroup>
     <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <!-- Keep false unless you are targeting DebugNoReflection / ReleaseNoReflection -->
     <IlcDisableReflection>false</IlcDisableReflection>
@@ -177,4 +196,6 @@ The resulting `.dll` in the publish output directory is ready to be loaded by Co
 | Topic | Guide |
 |-------|-------|
 | Full walkthrough with game management and self-update | [Creating a Plugin — full guide](create-plugin.md) |
-| API reference | [API docs](../api/Hi3Helper.Plugin.Core.html) |
+| Optional extension implementations | [API Extensions](extensions.md) |
+| Complete plugin examples | [Wuthering Waves](plugin-example-wuwa.md) · [Heaven Burns Red](plugin-example-hbr.md) |
+| API reference | [API docs](../api/Hi3Helper.Plugin.Core.yml) |

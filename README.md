@@ -11,9 +11,9 @@ Make sure that your code is **as reflection-free** as possible, as the code is e
 # What's Included?
 This Core Library includes various APIs to make the plugin development faster, without needing to implement the entire functions from scratch. Here's a list of what's included currently:
 
-### V1 (v0.1.6.0) Implementation Standard
+### V1 (v0.1.7.0) Implementation Standard
 
-This repository follows the V1 implementation standard (current library version: ``v0.1.6.0``). The standard collects base API contracts, COM interop helpers, marshallers and small utility primitives that plugin authors and the launcher can rely on.
+This repository follows the V1 implementation standard (current library version: ``v0.1.7.0``). The standard collects base API contracts, COM interop helpers, marshallers and small utility primitives that plugin authors and the launcher can rely on.
 
 > [!WARNING] 
 > The API contracts and implementations are still under development, so expect some breaking changes in the future.
@@ -27,27 +27,29 @@ This repository follows the V1 implementation standard (current library version:
 > If a new version of the API standard is released, you will need to make sure that your plugin is updated to the latest version to take advantage of the new features and improvements.
 
 * Base/Abstract API Classes
+  * [``FreeableObject``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/FreeableObject.cs) (Implement: ``IFree``)
   * [``InitializableTask``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/InitializableTask.cs) (Implement: ``IInitializableTask``)
   * [``PluginBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/PluginBase.cs) (Implement: ``IPlugin``)
   * [``PluginPresetConfigBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/PresetConfig/PluginPresetConfigBase.cs) (Inherit: ``InitializableTask``, Implement: ``IPluginPresetConfig``)
   * [``PluginSelfUpdateBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Update/PluginSelfUpdateBase.cs) (Implement: ``IPluginSelfUpdate``)
-  * [``GameInstallerBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/GameInstallerBase.cs) (Inherit: ``LauncherApiBase``, Implement: ``IGameInstaller``)
+  * [``GameInstallerBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/GameInstallerBase.cs) (Inherit: ``InitializableTask``, Implement: ``IGameInstaller``)
   * [``GameManagerBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/GameManagerBase.cs) (Inherit: ``LauncherApiBase``, Implement: ``IGameManager``)
   * [``LauncherApiBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/Api/LauncherApiBase.cs) (Inherit: ``InitializableTask``, Implement: ``ILauncherApi``)
   * [``LauncherApiMediaBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/Api/LauncherApiMediaBase.cs) (Inherit: ``LauncherApiBase``, Implement: ``ILauncherApiMedia``)
   * [``LauncherApiNewsBase``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/Api/LauncherApiNewsBase.cs) (Inherit: ``LauncherApiBase``, Implement: ``ILauncherApiNews``)
 
 * Export Registry
-  * [``SharedStatic``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.cs) - Registers and exposes all **v0.1 core** and **v0.1-update1** function-pointer exports via ``GetApiExport``:
+  * [``SharedStatic``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.cs) - Registers and exposes all **v0.1 core** and **v0.1-update1** function-pointer exports via ``TryGetApiExport``:
     * v0.1 core: ``GetPluginStandardVersion``, ``GetPluginVersion``, ``GetPlugin``, ``FreePlugin``, ``SetLoggerCallback``, ``SetDnsResolverCallback``
     * v0.1-update1: ``GetPluginUpdateCdnList``, ``SetDnsResolverCallbackAsync``
-  * [``SharedStaticV1Ext<T>``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext.cs) (Inherit: ``SharedStatic``) — Registers all additional optional extension exports on top of ``SharedStatic``:
-    * v0.1-update1 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update1.cs)): ``LaunchGameFromGameManagerAsync``, ``IsGameRunning``, ``WaitRunningGameAsync``, ``KillRunningGame``
-    * v0.1-update2 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update2.cs)): ``GetCurrentDiscordPresenceInfo``
-    * v0.1-update3 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update3.cs)): ``StartResizableWindowHookAsync``
-    * v0.1-update4 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update4.cs)): ``RegisterSpeedThrottlerService``
-    * v0.1-update5 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update5.cs)): ``SetPerFileProgressCallback``
+  * [``SharedStaticV1Ext<T>``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext.cs) (Inherit: ``SharedStaticV1Ext``) — Registers all additional optional extension exports on top of ``SharedStatic``:
+    * v0.1-update1 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update1.cs)): ``LaunchGameFromGameManagerAsync``, ``IsGameRunning``, ``WaitRunningGameAsync``, ``KillRunningGame`` ([guide](docs/update1.md))
+    * v0.1-update2 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update2.cs)): ``GetCurrentDiscordPresenceInfo`` ([guide](docs/update2.md))
+    * v0.1-update3 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update3.cs)): ``StartResizableWindowHookAsync`` ([guide](docs/update3.md))
+    * v0.1-update4 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update4.cs)): ``RegisterSpeedThrottlerService`` ([guide](docs/update4.md))
+    * v0.1-update5 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update5.cs)): ``SetPerFileProgressCallback`` ([guide](docs/update5.md))
     * v0.1-update6 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update6.cs)): ``GetGameSettingsPage``, ``SetGameSettingValue``, ``ApplyGameSettings`` — declarative game settings pages ([guide](docs/advanced.md#6-game-settings-pages))
+    * v0.1-update7 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/feat/valuetask-api-proposal/SharedStatic.V1Ext_Update7.cs)): ``GetCurrentPluginPath``, ``GetCurrentPluginDirectory``, ``GetCurrentLoaderPath``, ``GetCurrentLoaderDirectory`` — plugin and loader locations ([guide](docs/update7.md)); proposed in [PR #9](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/pull/9).
 
 * COM-API Interfaces/Contracts
   * [``IFree``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/IFree.cs)
@@ -63,18 +65,18 @@ This repository follows the V1 implementation standard (current library version:
   * [``ILauncherApiNews``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Management/Api/ILauncherApiNews.cs) (Inherit: ``ILauncherApi``)
 
 * COM Interop, Marshallers and Extensions
-  * Asynchronous Task Marshaller with ``Exception`` throw and ``CancellationToken`` support (via: [``ComAsyncResult``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/ComAsyncResult.cs) and [``ComAsyncExtension``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/ComAsyncExtension.cs))
+  * Asynchronous Task/ValueTask Marshaller with ``Exception`` throw and ``CancellationToken`` support (via: [``ComAsyncResult``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/ComAsyncResult.cs) and [``ComAsyncExtension``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/ComAsyncExtension.cs))
   * COM-Interop ABI For Manual Marshalling to Support ``No-Reflection`` mode if ``MANUALCOM`` "constant define" included inside the ``.csproj`` file (via: [``ABI\ABI_I***Wrappers``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/tree/main/ABI))
     > Source-generated COM ABI and Wrapper is used by default if ``MANUALCOM`` isn't defined.
   * COM ``HRESULT`` wrapper struct with implicit conversions to/from ``int``, ``uint``, and ``bool`` (via: [``HResult``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/HResult.cs))
   * Disposable Plugin Memory for managing data in unmanaged memory between the plugin and the main application (via: [``PluginDisposableMemory``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/PluginDisposableMemory.cs))
   * Memory and String Tools (via: [``Mem``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Mem.cs) and [``Mem.String``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Mem.String.cs))
-  * Pre-configured ``HttpClient`` builder with proxy, custom DNS resolver, server certificate override and timeout support (via: [``PluginHttpClientBuilder``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/PluginHttpClientBuilder.cs))
+  * Pre-configured ``HttpClient`` builder with system proxy, custom DNS resolver, server certificate override and timeout support (via: [``PluginHttpClientBuilder``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/PluginHttpClientBuilder.cs))
   * Retry-able HTTP stream copy helper with configurable retry count and buffer size (via: [``RetryableCopyToStreamTask``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/RetryableCopyToStreamTask.cs) and [``PluginFiles``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/PluginFiles.cs))
   * Download speed throttling service that integrates with the ``RegisterSpeedThrottlerService`` launcher export (via: [``SpeedLimiterService``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/SpeedLimiterService.cs))
   * Unmanaged struct for DNS A/AAAA record resolver results shared across the COM boundary (via: [``DnsARecordResult``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/DnsARecordResult.cs))
-  * Discord Rich Presence information retrieval for the current game region (via: [``DiscordPresenceExtension``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/DiscordPresence/DiscordPresenceExtension.cs) and [``DiscordPresenceInfo``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/DiscordPresence/DiscordPresenceInfo.cs))
-  * Launcher-side game launch/wait/kill helpers that call the plugin's ``IGameManager`` via the export ABI (via: [``GameManagerExtension``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/GameManagerExtension.cs))
+  * Discord Rich Presence information retrieval via ``SharedStaticV1Ext<T>.GetCurrentDiscordPresenceInfoCore`` ([guide](docs/update2.md))
+  * Game launch/wait/kill implementation through ``SharedStaticV1Ext<T>`` hooks ([guide](docs/update1.md))
   * Lightweight/No-Reflection Supported JSON Serializer/Deserializer Contracts (using: ``JsonDocument``, ``Utf8JsonWriter`` and ``Utf8JsonReader``) via:
     * [``IJsonElementParsable<out T>``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Json/IJsonElementParsable.cs)
     * [``IJsonStreamParsable<T>``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Json/IJsonStreamParsable.cs)
@@ -84,16 +86,25 @@ This repository follows the V1 implementation standard (current library version:
     * JSON Converters: [``HexStringToArrayJsonConverter``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Json/Converters/HexStringToArrayJsonConverter.cs), [``Utf16SpanParsableJsonConverter``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Json/Converters/Utf16SpanParsableJsonConverter.cs), [``Utf8SpanParsableJsonConverter``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Json/Converters/Utf8SpanParsableJsonConverter.cs), [``Utf8SpanParsableToBytesJsonConverter``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Json/Converters/Utf8SpanParsableToBytesJsonConverter.cs)
 
 # How to Start Developing Plugins
-Full documentation is available on the [GitHub Pages site](https://collapseLauncher.github.io/Hi3Helper.Plugin.Core/).
+Full documentation is available on the [GitHub Pages site](https://plugin-docs.collapselauncher.com/).
 
 Quick-start links:
-- **[Introduction](https://collapseLauncher.github.io/Hi3Helper.Plugin.Core/docs/introduction.html)** — architecture overview and key concepts
-- **[Getting Started](https://collapseLauncher.github.io/Hi3Helper.Plugin.Core/docs/getting-started.html)** — create and publish a minimal plugin in 5 steps
-- **[Creating a Plugin (full guide)](https://collapseLauncher.github.io/Hi3Helper.Plugin.Core/docs/create-plugin.html)** — in-depth walkthrough covering every interface, async patterns, self-update, and NativeAOT build configurations
-- **[API Reference](https://collapseLauncher.github.io/Hi3Helper.Plugin.Core/api/)** — auto-generated XML-doc reference for every public type
+
+- **[Introduction](https://plugin-docs.collapselauncher.com/docs/introduction.html)** — architecture overview and key concepts
+- **[Getting Started](https://plugin-docs.collapselauncher.com/docs/getting-started.html)** — create and publish a minimal plugin in 5 steps
+- **[Creating a Plugin (full guide)](https://plugin-docs.collapselauncher.com/docs/create-plugin.html)** — in-depth walkthrough covering every interface, async patterns, self-update, and NativeAOT build configurations
+- **[Utilities](docs/utilities.md)** — HTTP clients, downloads, speed limiting, and memory helpers
+- **[Advanced Topics](docs/advanced.md)** — optional plugin integrations
+- **[API Extensions](docs/extensions.md)** — plugin guides for update1 through update7
+- **[Async Interop](docs/async-interop.md)** — initialization, cancellation, and Task/ValueTask marshalling
+- **[Wuthering Waves Example](docs/plugin-example-wuwa.md)** — plugin implementation walkthrough
+- **[Heaven Burns Red Example](docs/plugin-example-hbr.md)** — Seraphim implementation walkthrough
+- **[Hot-Swappable Plugin](docs/native-dll-main.md)** — optional NativeDllMain integration and test project check
+- **[Validation](docs/testing.md)** — publishing and troubleshooting
+- **[API Reference](https://plugin-docs.collapselauncher.com/api/)** — auto-generated XML-doc reference for every public type
 
 # Plugin Examples
 To see the example of how the plugin implemented using this Core Library, check the link below:
-* [Hi3Helper.Plugin.HBR](https://github.com/CollapseLauncher/Hi3Helper.Plugin.HBR) (A basic plugin implementation for Game: [Heaven Burns Red](https://heavenburnsred.yo-star.com/) by [Key](https://key.visualarts.gr.jp/))
+* [Hi3Helper.Plugin.Seraphim](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Seraphim) (A basic plugin implementation for Game: [Heaven Burns Red](https://heavenburnsred.yo-star.com/) by [Key](https://key.visualarts.gr.jp/))
 * [Hi3Helper.Plugin.Wuwa](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Wuwa) (A plugin implementation for [Wuthering Waves](https://wutheringwaves.kurogames.com/en/main) by [Kuro Games](https://kurogames.com))
-* [Hi3Helper.Plugin.DNA](https://github.com/CollapseLauncher/Hi3Helper.Plugin.DNA) (A plugin implementation for [Duet Night Abyss](https://duetnightabyss.dna-panstudio.com//) by [Hero Games](https://herogame.com/))
+* [Hi3Helper.Plugin.DNA](https://github.com/CollapseLauncher/Hi3Helper.Plugin.DNA) (A plugin implementation for [Duet Night Abyss](https://duetnightabyss.dna-panstudio.com/) by [Hero Games](https://herogame.com/))

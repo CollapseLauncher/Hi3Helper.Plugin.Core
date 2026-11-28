@@ -7,6 +7,8 @@
 3. [Discord Rich Presence](#3-discord-rich-presence)
 4. [Multi-region plugins](#4-multi-region-plugins)
 5. [Per-file install progress](#5-per-file-install-progress)
+6. [Game settings pages](#6-game-settings-pages)
+7. [Game launch and window hooks](#7-game-launch-and-window-hooks)
 
 ---
 
@@ -29,40 +31,20 @@ When `PluginHttpClientBuilder.Create()` builds its `SocketsHttpHandler`, it sets
 2. Falls back to `SharedStatic.InstanceDnsResolverCallback` (sync).
 3. If neither is set, falls through to .NET's default DNS resolution.
 
+> [!NOTE]
+> The builder's callback controls TCP connections. If an installed async resolver fails and no synchronous callback is available, resolution fails rather than automatically falling back to system DNS.
+
 The sync callback receives a flat UTF-16 write buffer (`char*`) and a count. The async callback returns a `nint` pointing to a `ComAsyncResult` whose result is a linked list of `DnsARecordResult` structs.
 
 ### Passing a custom resolver to non-HTTP sockets
 
-If your plugin opens raw TCP sockets you can also call the resolver directly:
-
-```csharp
-using Hi3Helper.Plugin.Core;
-using System.Net;
-
-// Synchronous (only if InstanceDnsResolverCallback != null)
-// PluginHttpClientBuilder exposes GetDnsResolverArrayFromCallback as private;
-// roll your own by calling SharedStatic.InstanceDnsResolverCallback directly.
-
-unsafe
-{
-    if (SharedStatic.InstanceDnsResolverCallback != null)
-    {
-        char[] buf = new char[512];
-        int count  = 0;
-        fixed (char* host = "api.example.com")
-        fixed (char* bufP = buf)
-            SharedStatic.InstanceDnsResolverCallback(host, bufP, buf.Length, &count);
-
-        // buf now contains `count` null-terminated IP strings
-    }
-}
-```
+The resolver callback fields on `SharedStatic` are internal, so plugin code cannot call them directly for raw TCP sockets. Use .NET's socket/DNS APIs or a separate resolver integration for those connections.
 
 ---
 
 ## 2. Proxy settings
 
-The launcher calls `IPlugin.SetPluginProxySettings` to push proxy configuration (or to clear it). `PluginBase` already implements this method — it writes the values into the three static fields:
+The launcher calls `IPlugin.SetPluginProxySettings` to push proxy configuration (or to clear it). `PluginBase` already implements this method — it writes the values into the three internal static fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -70,20 +52,12 @@ The launcher calls `IPlugin.SetPluginProxySettings` to push proxy configuration 
 | `SharedStatic.ProxyUsername` | `string?` | Proxy username |
 | `SharedStatic.ProxyPassword` | `string?` | Proxy password |
 
-`PluginHttpClientBuilder` reads these fields inside `Create()` and sets them on the `SocketsHttpHandler`:
+`PluginHttpClientBuilder` reads proxy configuration inside `Create()`. In the current implementation, `IsUseSystemProxy` is always `true`, and the supplied custom proxy is assigned only when it is `false`. The builder therefore uses the system proxy rather than applying the stored custom URI and credentials.
 
-```csharp
-handler.UseProxy = SharedStatic.ProxyHost != null || IsUseSystemProxy;
-handler.Proxy    = SharedStatic.ProxyHost == null
-    ? null
-    : new WebProxy(SharedStatic.ProxyHost, true, null,
-          new NetworkCredential(SharedStatic.ProxyUsername, SharedStatic.ProxyPassword));
-```
-
-**No action is required from the plugin author.** Every `HttpClient` you create through `PluginHttpClientBuilder` automatically honours the proxy that the launcher has configured, including live updates between plugin calls — because `PluginHttpClientBuilder.Create()` reads the fields at `HttpClient` creation time.
+**No action is required from the plugin author** to enable system proxy behavior. Changes to stored settings do not reconfigure an existing `HttpClient`; verify custom-proxy support in the Core version you ship.
 
 > [!WARNING]
-> If you create `HttpClient` instances manually (e.g. `new HttpClient()`), they will **not** inherit the launcher's proxy or DNS settings. Always use `PluginHttpClientBuilder.Create()`.
+> If you create `HttpClient` instances manually (e.g. `new HttpClient()`), they will **not** inherit the launcher's DNS callbacks. Always use `PluginHttpClientBuilder.Create()`.
 
 ---
 
@@ -103,9 +77,6 @@ using System.Runtime.CompilerServices;
 
 public partial class MyPluginExports : SharedStaticV1Ext<MyPluginExports>
 {
-    [ModuleInitializer]
-    public static void Initialize() => Load<MyPlugin>();
-
     /// <summary>
     /// Called by the launcher to obtain Discord Rich Presence data for <paramref name="context"/>.
     /// Return false if the active region does not support Discord RP.
@@ -118,18 +89,6 @@ public partial class MyPluginExports : SharedStaticV1Ext<MyPluginExports>
         out string? smallIconUrl,
         out string? smallIconTooltip)
     {
-        // Use context.IsFeatureAvailable to check if the launcher already
-        // supplied presence data from the preset config side.
-        if (!context.IsFeatureAvailable)
-        {
-            presenceId       = 0;
-            largeIconUrl     = null;
-            largeIconTooltip = null;
-            smallIconUrl     = null;
-            smallIconTooltip = null;
-            return false;
-        }
-
         presenceId       = 1234567890123456789UL; // your Discord Application ID
         largeIconUrl     = "my_game_logo";  // asset name or full URL (max 256 chars)
         largeIconTooltip = "My Awesome Game";
@@ -140,26 +99,7 @@ public partial class MyPluginExports : SharedStaticV1Ext<MyPluginExports>
 }
 ```
 
-### How the launcher consumes it
-
-The launcher calls the `GetCurrentDiscordPresenceInfo` export, which:
-
-1. Unmarshals the `IPluginPresetConfig` pointer.
-2. Calls `GetCurrentDiscordPresenceInfoCore` on your `SharedStaticV1Ext<T>` instance.
-3. If `true` is returned, allocates a `DiscordPresenceInfo` struct in unmanaged memory and writes the pointer back to the launcher.
-4. The launcher wraps it in a `DiscordPresenceContext`, reads the fields, and then disposes it.
-
-The `DiscordPresenceInfo` struct layout:
-
-```
-Offset  Field             Type       Description
- 00–08  PresenceId        ulong      Discord Application ID
- 08–16  LargeIconUrl      ushort*    Asset name or URL
- 16–24  LargeIconTooltip  ushort*    Hover text for large icon
- 24–32  SmallIconUrl      ushort*    Asset name or URL (optional)
- 32–40  SmallIconTooltip  ushort*    Hover text for small icon
- 40–48  Reserved          void*      Reserved; always null
-```
+See [Update2](update2.md) for the extension details and current Core implementation limitation. Do not gate the plugin override on `context.IsFeatureAvailable`; that context does not yet contain the presence values supplied by your override.
 
 > [!NOTE]
 > The default implementation in `SharedStaticV1Ext<T>` returns `false`, so if you do not override `GetCurrentDiscordPresenceInfoCore`, Discord RP is simply disabled.
@@ -181,8 +121,12 @@ using System.Runtime.InteropServices.Marshalling;
 [GeneratedComClass]
 public partial class MyPlugin : PluginBase
 {
-    private static DateTime _creationDate =
-        new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime[] _creationDate = GC.AllocateArray<DateTime>(1, pinned: true);
+    private readonly IPluginPresetConfig[] _presets =
+        [new MyGlobalPresetConfig(), new MySeaPresetConfig()];
+
+    static MyPlugin()
+        => _creationDate[0] = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
 
     public override void GetPluginName(out string? result)        => result = "My Awesome Game";
     public override void GetPluginDescription(out string? result) => result = "Multi-region plugin";
@@ -190,7 +134,7 @@ public partial class MyPlugin : PluginBase
 
     public override unsafe void GetPluginCreationDate(out DateTime* result)
     {
-        fixed (DateTime* ptr = &_creationDate)
+        fixed (DateTime* ptr = _creationDate)
             result = ptr;
     }
 
@@ -201,43 +145,50 @@ public partial class MyPlugin : PluginBase
     {
         result = index switch
         {
-            0 => new MyGlobalPresetConfig(),
-            1 => new MySeaPresetConfig(),
+            0 => _presets[0],
+            1 => _presets[1],
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
     }
 }
 ```
 
-Each preset config is a separate `PluginPresetConfigBase` subclass with its own metadata:
+Each preset config is a separate subclass with its own metadata. These examples inherit the remaining properties from `MyPresetConfig` in Getting Started:
 
 ```csharp
+using Hi3Helper.Plugin.Core.Management;
+using Hi3Helper.Plugin.Core.Management.Api;
+using System.Runtime.InteropServices.Marshalling;
+
 [GeneratedComClass]
-public partial class MyGlobalPresetConfig : PluginPresetConfigBase
+public partial class MyGlobalPresetConfig : MyPresetConfig
 {
-    public override string? GameName    => "My Awesome Game";
-    public override string  ProfileName => "Global";
-    public override string  ZoneName    => "Global";
+    public override string? GameName     => "My Awesome Game";
+    public override string  ProfileName  => "Global";
+    public override string  ZoneName     => "Global";
     public override string  ZoneFullName => "My Awesome Game - Global";
+
     // ... other required properties
-    public override GameReleaseChannel ReleaseChannel => GameReleaseChannel.Stable;
+    public override GameReleaseChannel ReleaseChannel => GameReleaseChannel.Public;
     public override System.Collections.Generic.List<string> SupportedLanguages => ["en-US", "ja-JP"];
     public override IGameManager?      GameManager      { get; set; }
     public override IGameInstaller?    GameInstaller    { get; set; }
     public override ILauncherApiMedia? LauncherApiMedia { get; set; }
     public override ILauncherApiNews?  LauncherApiNews  { get; set; }
+
     // other abstract overrides...
 }
 
 [GeneratedComClass]
-public partial class MySeaPresetConfig : PluginPresetConfigBase
+public partial class MySeaPresetConfig : MyPresetConfig
 {
-    public override string? GameName    => "My Awesome Game";
-    public override string  ProfileName => "SEA";
-    public override string  ZoneName    => "SEA";
-    public override string  ZoneFullName => "My Awesome Game - SEA";
-    public override GameReleaseChannel ReleaseChannel => GameReleaseChannel.Stable;
+    public override string? GameName                                           => "My Awesome Game";
+    public override string  ProfileName                                        => "SEA";
+    public override string  ZoneName                                           => "SEA";
+    public override string  ZoneFullName                                       => "My Awesome Game - SEA";
+    public override GameReleaseChannel ReleaseChannel                          => GameReleaseChannel.Public;
     public override System.Collections.Generic.List<string> SupportedLanguages => ["en-US", "id-ID", "th-TH"];
+
     // ... other required properties pointing to SEA CDN endpoints
     public override IGameManager?      GameManager      { get; set; }
     public override IGameInstaller?    GameInstaller    { get; set; }
@@ -248,10 +199,10 @@ public partial class MySeaPresetConfig : PluginPresetConfigBase
 
 ### Tips
 
-- **Shared `HttpClient`** — if both regions share the same CDN, create a single static `HttpClient` (via `PluginHttpClientBuilder`) and reuse it in both preset config `InitializeAsync` implementations.
+- **Shared `HttpClient`** — if both regions share the same CDN, create a single static `HttpClient` (via `PluginHttpClientBuilder`) and reuse it in both preset config `InitAsync` implementations. Coordinate disposal: `LauncherApiBase` disposes its own client by default.
 - **`ProfileName` vs `ZoneName`** — `ZoneName` is the short display label in the launcher UI. `ProfileName` is used as an internal grouping key; it can be the same as `ZoneName`.
 - **Region ordering** — the launcher displays regions in the order the plugin returns them (index 0 first). Put the most common region first.
-- **Locale handling** — `SharedStatic.PluginLocaleCode` is set by the launcher via the `SetPluginCurrentLocale` export. Both preset configs read the same `PluginLocaleCode`, so API calls for different regions will automatically use the user's selected language.
+- **Locale handling** — `SharedStatic.PluginLocaleCode` is set by the launcher via `IPlugin.SetPluginLocaleId`. Both preset configs read the same `PluginLocaleCode`, so use it when requesting localized content for either region.
 
 ---
 
@@ -269,7 +220,7 @@ Call `SharedStaticV1Ext.InvokePerFileProgress` each time you have a new byte cou
 using Hi3Helper.Plugin.Core;
 
 // Inside your download loop, after each chunk written:
-InvokePerFileProgress(perFileDownloadedBytes, perFileTotalBytes);
+SharedStaticV1Ext.InvokePerFileProgress(perFileDownloadedBytes, perFileTotalBytes);
 ```
 
 The helper is null-checked internally — it is always safe to call regardless of whether the launcher has registered a callback.
@@ -282,10 +233,6 @@ Offset  Field                   Type    Description
  08–16  PerFileTotalBytes       long    Total size of this file in bytes
 ```
 
-### Launcher-side behaviour
-
-- If the plugin exports `SetPerFileProgressCallback`, Collapse registers its handler on startup and shows per-file progress in the install UI.
-- If the plugin **does not** export the callback (i.e. older plugin versions), Collapse falls back to mirroring the aggregate `InstallProgressDelegate` as an approximation of per-file progress.
 
 ---
 
@@ -348,6 +295,9 @@ public sealed class PluginExports : SharedStaticV1Ext<PluginExports>
 
 Each entry must have a key unique within the page. Collapse sends booleans and numbers as invariant strings. `SetGameSettingValueCore` should update pending plugin state; persist that state in `ApplyGameSettingsCore`. Throwing from either callback returns the error to the launcher and displays it on the page.
 
+> [!NOTE]
+> The example above keeps state for a single preset. For multiple presets, keep separate pending values for each, as shown in [Update6](update6.md).
+
 The page is optional per preset: return `null` from `GetGameSettingsPageCore` when the selected preset has no game settings. Older plugins do not export the update6 functions, so Collapse keeps their Game Settings navigation item hidden.
 
 ### Contract and validation
@@ -356,20 +306,30 @@ The types in `Hi3Helper.Plugin.Core.UI.Settings` describe a page (`GameSettingsP
 
 Plugins must validate keys, numeric bounds, and choice values before persisting them. The contract describes controls; it does not implement game-specific validation or configuration storage. Keep pending state specific to the selected preset.
 
-### Launcher integration
+### Export registration
 
-`SharedStaticV1Ext<T>` registers the three update6 exports automatically. `GetGameSettingsPage` returns an HRESULT and an `out PluginDisposableMemoryMarshal` containing UTF-8 JSON; a missing page returns `HResult.False`. `SetGameSettingValue` receives UTF-16 key/value pointers and their lengths. `ApplyGameSettings` invokes the plugin's persistence callback. Exceptions become HRESULT errors.
-
-Launcher code can use `GameSettingsExtension.GameSettingsContext` from `Hi3Helper.Plugin.Core.Utility`, constructed with the plugin handle and preset config:
-
-| Member | Behaviour |
-|--------|-----------|
-| `IsFeatureAvailable` | Checks that all three exports exist. |
-| `TryGetPage(out page, out error)` | Retrieves and deserializes the page; returns `false` for unavailable exports, an absent page, or a failure. Inspect `error` for failures. |
-| `HasPage` | Calls `TryGetPage`; this is not a cached capability check. |
-| `SetValue(key, value)` | Sends a pending edit and throws on failed HRESULTs. |
-| `Apply()` | Requests persistence and throws on failed HRESULTs. |
-
-`GameSettingsPageSerializer.Serialize` and `Deserialize` use a source-generated JSON context for ABI transfer. `TryGetPage` manages the returned data buffer and preset COM pointer lifetime. Direct export callers must dispose the JSON buffer through `pageJson.ToManagedSpan<byte>()`; the `out` wrapper is returned by value and must not be passed to `FreeMarshal`.
+`SharedStaticV1Ext<T>` registers the three update6 exports automatically and handles serialization and marshalling around your overrides. See the [Update6 guide](update6.md) for an example with pending state stored per preset.
 
 These APIs require both a Core build containing update6 and a launcher implementation that renders the contract. Updating Core alone does not add a settings UI to an older launcher. The v0.1 core exports remain the minimum plugin requirement; update6 is optional.
+
+---
+
+## 7. Game launch and window hooks
+
+Runtime hooks belong to your exports subclass, rather than `GameManagerBase`. The context type is `GameManagerExtension.RunGameFromGameManagerContext` in `Hi3Helper.Plugin.Core.Utility`; it supplies `GameManager` and `PresetConfig`.
+
+| Hook | Result and responsibility |
+|------|---------------------------|
+| `LaunchGameFromGameManagerCoreAsync(context, startArgument, isRunBoosted, processPriority, token)` | `(bool IsSupported, Task<bool> Task)`; start the game and wait for exit. Respect requested priority/boost settings where supported. |
+| `IsGameRunningCore(context, out isGameRunning, out gameStartTime)` | Return whether the mechanism is supported separately from the actual running state. |
+| `WaitRunningGameCoreAsync(context, token)` | `(bool IsSupported, Task<bool> Task)`; wait for a previously started/discovered process. |
+| `KillRunningGameCore(context, out wasGameRunning, out gameStartTime)` | Return support separately from whether a game was running; terminate the tracked game when requested. |
+| `StartResizableWindowHookCoreAsync(context, executableName, height, width, executableDirectory, token)` | `(bool IsSupported, Task<bool> Task)`; implement the optional update3 window behavior and its lifetime. |
+
+For the asynchronous hooks, return `(false, Task.FromResult(false))` when unsupported. Otherwise return `(true, operationTask)`. Preserve the Task contract at the ABI even if the internal implementation uses ValueTask. The caller awaits a Boolean result.
+
+Use a process identity that belongs to the selected preset, and distinguish the support flag from success or current running state. Cancellation is intended to stop the wait without implicitly killing the game. The current runtime proxies have a GUID-registration limitation; see [Update1](update1.md#current-implementation-limits) and [Update3](update3.md#cancellation-and-lifetime) before relying on cancellation. Track process lifetime independently so `IsGameRunningCore`, `WaitRunningGameCoreAsync`, and `KillRunningGameCore` agree on the same process.
+
+The default hooks report unsupported; implement the hooks your game requires. Test supported, unsupported, cancellation, normal exit, and already-running paths before enabling the feature.
+
+The [API Extensions overview](extensions.md) links the dedicated guide for every update.

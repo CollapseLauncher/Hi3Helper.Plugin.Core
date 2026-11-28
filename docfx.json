@@ -4,9 +4,9 @@
     {
       "src": [
         {
-          "src": "../.",
+          "src": ".",
           "files": [
-            "**/Hi3Helper.Plugin.Core.csproj"
+            "Hi3Helper.Plugin.Core.csproj"
           ]
         }
       ],
@@ -20,7 +20,11 @@
           "**/*.{md,yml}"
         ],
         "exclude": [
-          "_site/**"
+          "_site/**",
+          "**/bin/**",
+          "**/obj/**",
+          ".tools/**",
+          "PluginTest/**"
         ]
       }
     ],
