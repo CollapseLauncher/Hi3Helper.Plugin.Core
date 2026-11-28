@@ -2,6 +2,7 @@
 using Hi3Helper.Plugin.Core.Utility.Windows;
 using Microsoft.Extensions.Logging;
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -589,15 +590,23 @@ public struct ComAsyncResult() : IDisposable
                                                      out bool isCancelled,
                                                      out bool isFaulty)
     {
+        isSuccessful = isCancelled = isFaulty = false;
         var result = (ComAsyncResult*)handle;
         if (result == null)
             throw new NullReferenceException("Cannot get task completion state as the handle/pointer is null.");
+
+        int waitResult = PInvoke.WaitForSingleObject(result->Handle, 0);
+        if (waitResult == 0x00000102) // WAIT_TIMEOUT
+            return false;
+
+        if (waitResult != 0)
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
 
         isSuccessful = result->IsSuccessful;
         isCancelled  = result->IsCancelled;
         isFaulty     = result->IsFaulty;
 
-        return isSuccessful || isCancelled || isFaulty;
+        return true;
     }
 
     /// <summary>

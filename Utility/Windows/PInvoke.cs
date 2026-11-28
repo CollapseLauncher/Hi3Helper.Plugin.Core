@@ -41,6 +41,11 @@ public static partial class PInvoke
         ushort* lpFilenameW,
         uint    nSize);
 
+    [LibraryImport("kernel32.dll", EntryPoint = "WaitForSingleObject", SetLastError = true)]
+    public static partial int WaitForSingleObject(
+        nint hHandle,
+        uint dwMilliseconds);
+
     /// <summary>
     /// Gets the system special folder path based on its location.<br/>
     /// Reference: <seealso href="https://github.com/dotnet/runtime/blob/main/src/libraries/Common/src/Interop/Windows/Shell32/Interop.SHGetKnownFolderPath.cs#L269"/>
