@@ -183,29 +183,10 @@ public class SharedStatic
     }
 
     /// <summary>
-    /// Gets the pointer of the current plugin's version.<br/>
-    /// If DebugNoReflection or ReleaseNoReflection build configuration is used, the pointer of <see cref="_currentDllVersion"/> will be returned.
-    /// Otherwise, the plugin will auto-detect the version defined by the .csproj file (via <see cref="System.Reflection.Assembly"/>).
+    /// Gets the pointer of the current plugin's version.
     /// </summary>
     private static unsafe void* GetPluginVersion()
-    {
-        try
-        {
-            Version? versionAssembly = _thisPluginInstance?.GetType().Assembly.GetName().Version;
-            if (versionAssembly == null)
-            {
-                InstanceLogger.LogTrace("versionAssembly is null");
-                return _currentDllVersion.AsPointer();
-            }
-
-            _currentDllVersion = new GameVersion(versionAssembly.Major, versionAssembly.Minor, versionAssembly.Build, versionAssembly.Revision);
-            return _currentDllVersion.AsPointer();
-        }
-        catch
-        {
-            return _currentDllVersion.AsPointer();
-        }
-    }
+        => _currentDllVersion.AsPointer();
 
     /// <summary>
     /// Gets the COM interface pointer of the <see cref="IPlugin"/> instance.
@@ -342,18 +323,20 @@ public class SharedStatic
     protected static void Load<TPlugin>(GameVersion interceptDllVersionTo = default)
         where TPlugin : class, IPlugin, new()
     {
+        if (_thisPluginInstance != null)
+            return;
+
         if (interceptDllVersionTo != GameVersion.Empty)
         {
             _currentDllVersion = interceptDllVersionTo;
         }
-
-        if (_thisPluginInstance != null)
+        else
         {
-            return;
+            Version? version = typeof(TPlugin).Assembly.GetName().Version;
+            _currentDllVersion = version;
         }
 
-        TPlugin instance = new();
-        _thisPluginInstance = instance;
+        _thisPluginInstance = new TPlugin();
     }
 
     /// <summary>

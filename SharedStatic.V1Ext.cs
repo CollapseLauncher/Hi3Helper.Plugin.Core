@@ -1,7 +1,4 @@
-﻿using System.Reflection;
-using Hi3Helper.Plugin.Core.Management;
-
-namespace Hi3Helper.Plugin.Core;
+﻿namespace Hi3Helper.Plugin.Core;
 
 /// <summary>
 /// Inherited <see cref="SharedStatic"/> with additional supports for API extensions which require call or property access to derived exports.
@@ -29,18 +26,5 @@ public partial class SharedStaticV1Ext<T> : SharedStaticV1Ext
         InitExtension_Update5Exports();
         InitExtension_Update6Exports();
         InitExtension_Update7Exports();
-    }
-
-    /// <summary>
-    /// Specify which <see cref="IPlugin"/> instance to load and use in this plugin.
-    /// </summary>
-    /// <typeparam name="TPlugin">A member of COM Interface of <see cref="IPlugin"/>.</typeparam>
-    protected new static void Load<TPlugin>(GameVersion interceptDllVersionTo = default)
-        where TPlugin : class, IPlugin, new()
-    {
-        if (interceptDllVersionTo == GameVersion.Empty)
-            interceptDllVersionTo = Assembly.GetEntryAssembly()?.GetName().Version;
-
-        SharedStatic.Load<TPlugin>(interceptDllVersionTo);
     }
 }
