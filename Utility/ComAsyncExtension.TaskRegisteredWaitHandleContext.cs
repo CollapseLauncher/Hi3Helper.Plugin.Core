@@ -2,11 +2,9 @@
 using Microsoft.Win32.SafeHandles;
 using System;
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Threading.Tasks.Sources;
 
 namespace Hi3Helper.Plugin.Core.Utility;
 
@@ -109,7 +107,11 @@ public static partial class ComAsyncExtension
             {
                 if (asyncResult->ExceptionMemory.IsEmpty)
                 {
-                    actionSetExc(new TaskCanceledException());
+                    if (actionSetCancel != null)
+                        actionSetCancel();
+                    else
+                        actionSetExc(new TaskCanceledException());
+
                     return;
                 }
 
@@ -156,20 +158,15 @@ public static partial class ComAsyncExtension
 
             exception.SetExceptionRemoteStackTrace() += Environment.NewLine;
             exception.SetExceptionStackTrace()       =  currentStackTrace.ToString();
-            actionSetExc(exception);
 
-            if (exception is not OperationCanceledException)
+            if (asyncResult->IsCancelled && actionSetCancel != null)
             {
-                return;
+                actionSetCancel();
             }
-
-            if (actionSetCancel == null)
+            else
             {
                 actionSetExc(exception);
-                return;
             }
-
-            actionSetCancel();
         }
     }
 
