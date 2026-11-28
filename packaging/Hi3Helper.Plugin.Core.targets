@@ -1,0 +1,22 @@
+<Project>
+    <PropertyGroup>
+        <Hi3HelperPluginCoreConfiguration Condition="'$(Hi3HelperPluginCoreConfiguration)' == '' And ('$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Release' Or '$(Configuration)' == 'DebugNoReflection' Or '$(Configuration)' == 'ReleaseNoReflection')">$(Configuration)</Hi3HelperPluginCoreConfiguration>
+        <Hi3HelperPluginCoreConfiguration Condition="'$(Hi3HelperPluginCoreConfiguration)' == ''">Release</Hi3HelperPluginCoreConfiguration>
+        <_Hi3HelperPluginCoreTargetFramework>$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('$(MSBuildThisFileDirectory).'))))</_Hi3HelperPluginCoreTargetFramework>
+        <_Hi3HelperPluginCoreAssembly>$(MSBuildThisFileDirectory)..\..\variants\$(Hi3HelperPluginCoreConfiguration)\$(_Hi3HelperPluginCoreTargetFramework)\Hi3Helper.Plugin.Core.dll</_Hi3HelperPluginCoreAssembly>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="$(_Hi3HelperPluginCoreAssembly)">
+            <HintPath>$(_Hi3HelperPluginCoreAssembly)</HintPath>
+            <Private>true</Private>
+        </Reference>
+    </ItemGroup>
+
+    <Target Name="ValidateHi3HelperPluginCoreConfiguration" BeforeTargets="ResolveAssemblyReferences">
+        <Error Condition="'$(Hi3HelperPluginCoreConfiguration)' != 'Debug' And '$(Hi3HelperPluginCoreConfiguration)' != 'Release' And '$(Hi3HelperPluginCoreConfiguration)' != 'DebugNoReflection' And '$(Hi3HelperPluginCoreConfiguration)' != 'ReleaseNoReflection'"
+               Text="Hi3HelperPluginCoreConfiguration must be Debug, Release, DebugNoReflection or ReleaseNoReflection (received '$(Hi3HelperPluginCoreConfiguration)')." />
+        <Error Condition="!Exists('$(_Hi3HelperPluginCoreAssembly)')"
+               Text="The Hi3Helper.Plugin.Core package is missing its $(Hi3HelperPluginCoreConfiguration) assembly: $(_Hi3HelperPluginCoreAssembly)" />
+    </Target>
+</Project>

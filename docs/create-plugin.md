@@ -20,6 +20,8 @@ This guide covers the complete lifecycle of a Collapse Launcher plugin: project 
 
 ## 1. Project setup
 
+Choose either a NuGet package reference or a direct reference to `Hi3Helper.Plugin.Core.csproj`. The project below uses the NuGet package; the alternative project reference is shown after it.
+
 ### `.csproj`
 
 ```xml
@@ -32,13 +34,14 @@ This guide covers the complete lifecycle of a Collapse Launcher plugin: project 
     <IsAotCompatible>true</IsAotCompatible>
     <InvariantGlobalization>true</InvariantGlobalization>
     <LangVersion>preview</LangVersion>
+    <Version>1.0.0.0</Version>
     <!-- Embed debug symbols so stack traces work in Release -->
     <DebugType>embedded</DebugType>
     <Configurations>Debug;Release;DebugNoReflection;ReleaseNoReflection</Configurations>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Hi3Helper.Plugin.Core" Version="*-*" />
+    <PackageReference Include="Hi3Helper.Plugin.Core" Version="0.1.7" />
   </ItemGroup>
 
   <!-- NoReflection build configurations used for full NativeAOT trim -->
@@ -53,6 +56,28 @@ This guide covers the complete lifecycle of a Collapse Launcher plugin: project 
   </PropertyGroup>
 </Project>
 ```
+
+### NuGet package
+
+This example uses [Hi3Helper.Plugin.Core 0.1.7 from NuGet](https://www.nuget.org/packages/Hi3Helper.Plugin.Core/0.1.7). You can also add this reference from your plugin project directory:
+
+```sh
+dotnet add package Hi3Helper.Plugin.Core --version 0.1.7 --source https://api.nuget.org/v3/index.json
+```
+
+The package supports both `net10.0` and `net11.0`. See [Getting Started](getting-started.md#nuget-package) for installation details.
+
+### Project reference
+
+If you prefer to build Core from source, replace the `PackageReference` item above with a `ProjectReference`. For a Core checkout next to your plugin project directory:
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="..\Hi3Helper.Plugin.Core\Hi3Helper.Plugin.Core.csproj" />
+</ItemGroup>
+```
+
+Adjust the path to your checkout and use a compatible target framework. The development project currently targets `net11.0`. Choose one Core reference in the plugin project; the remaining implementation steps apply to either option.
 
 > [!WARNING]
 > **NativeAOT and reflection**: Plugin code must be reflection-free wherever possible. Avoid `Type.GetType`, `Activator.CreateInstance`, or `Assembly.Load` calls. For JSON, use [`System.Text.Json` source generation](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/source-generation) (`JsonSerializerContext`) or low-level `Utf8JsonReader`/`Utf8JsonWriter`.
@@ -73,35 +98,34 @@ using System.Runtime.InteropServices.Marshalling;
 [GeneratedComClass]
 public partial class MyPlugin : PluginBase
 {
-    // Keep a static field so we can return a stable pointer
-    private static DateTime _creationDate = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+    // Keep a pinned static field so we can return a stable pointer
+    private static readonly DateTime[]     _creationDate = GC.AllocateArray<DateTime>(1, pinned: true);
+    private        readonly MyPresetConfig _preset       = new();
+
+    static MyPlugin() => _creationDate[0] = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
 
     // --- Required abstract overrides ---
 
-    public override void GetPluginName(out string? result)
-        => result = "My Awesome Game";
+    public override void GetPluginName(out string? result) => result = "My Awesome Game";
 
-    public override void GetPluginDescription(out string? result)
-        => result = "A plugin for My Awesome Game";
+    public override void GetPluginDescription(out string? result) => result = "A plugin for My Awesome Game";
 
-    public override void GetPluginAuthor(out string? result)
-        => result = "YourName";
+    public override void GetPluginAuthor(out string? result) => result = "YourName";
 
     public override unsafe void GetPluginCreationDate(out DateTime* result)
     {
-        // Return a pointer to a *static* field. Never return a pointer to a local variable.
-        fixed (DateTime* ptr = &_creationDate)
+        // Return a pointer to a *pinned static* field. Never return a pointer to a local variable.
+        fixed (DateTime* ptr = _creationDate)
             result = ptr;
     }
 
-    public override void GetPresetConfigCount(out int count)
-        => count = 1; // one region in this example
+    public override void GetPresetConfigCount(out int count) => count = 1; // one region in this example
 
     public override void GetPresetConfig(int index, out IPluginPresetConfig result)
     {
         result = index switch
         {
-            0 => new MyPresetConfig(),
+            0 => _preset,
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };
     }
@@ -109,13 +133,25 @@ public partial class MyPlugin : PluginBase
     // --- Optional overrides ---
 
     // Provide an icon URL shown in the launcher
-    public override void GetPluginAppIconUrl(out string result)
-        => result = "https://example.com/icon.png";
+    public override void GetPluginAppIconUrl(out string result) => result = "https://example.com/icon.png";
+
+    public override void GetNotificationPosterUrl(out string result) => result = string.Empty;
 
     // Return a self-updater so the launcher can keep the plugin DLL up to date
     private readonly MyPluginSelfUpdater _selfUpdater = new();
-    public override void GetPluginSelfUpdater(out IPluginSelfUpdate? selfUpdate)
-        => selfUpdate = _selfUpdater;
+    public override void GetPluginSelfUpdater(out IPluginSelfUpdate? selfUpdate) => selfUpdate = _selfUpdater;
+
+    public override void Dispose()
+    {
+        using (ThisInstanceLock.EnterScope())
+        {
+            if (IsDisposed)
+                return;
+
+            _selfUpdater.Free();
+            base.Dispose();
+        }
+    }
 }
 ```
 
@@ -134,6 +170,8 @@ using Hi3Helper.Plugin.Core.Management.Api;
 using Hi3Helper.Plugin.Core.Management.PresetConfig;
 using System.Collections.Generic;
 using System.Runtime.InteropServices.Marshalling;
+using System.Threading;
+using System.Threading.Tasks;
 
 [GeneratedComClass]
 public partial class MyPresetConfig : PluginPresetConfigBase
@@ -156,12 +194,12 @@ public partial class MyPresetConfig : PluginPresetConfigBase
     public override string ZoneHomePageUrl           => "https://example.com/";
     public override string LauncherGameDirectoryName => "MyGame";
 
-    public override string GameMainLanguage => "en-US";
+    public override string       GameMainLanguage   => "en-US";
     public override List<string> SupportedLanguages => ["en-US", "zh-CN", "ja-JP"];
 
-    public override GameReleaseChannel ReleaseChannel => GameReleaseChannel.Stable;
+    public override GameReleaseChannel ReleaseChannel => GameReleaseChannel.Public;
 
-    // ---- Live sub-systems (set during InitializeAsync) ----
+    // ---- Live sub-systems (set during InitAsync) ----
 
     public override IGameManager?      GameManager      { get; set; }
     public override IGameInstaller?    GameInstaller    { get; set; }
@@ -170,55 +208,91 @@ public partial class MyPresetConfig : PluginPresetConfigBase
 
     // ---- Async initialization (called by the launcher before using the config) ----
 
-    protected override async Task InitializeAsync(CancellationToken token)
+    protected override Task<int> InitAsync(CancellationToken token)
     {
-        // This method is called exactly once before the launcher accesses any sub-system.
-        // Instantiate and initialise your sub-systems here.
-        var manager = new MyGameManager();
-        await manager.InitializeAsync(token);
-        GameManager = manager;
+        token.ThrowIfCancellationRequested();
 
-        var installer = new MyGameInstaller();
-        GameInstaller = installer;
+        // Instantiate your sub-systems here; keep the instances for this preset.
+        var manager = GameManager ?? new MyGameManager();
+        GameManager      = manager;
+        GameInstaller    ??= new MyGameInstaller(manager);
+        LauncherApiMedia ??= new MyLauncherApiMedia();
+        LauncherApiNews  ??= new MyLauncherApiNews();
 
-        LauncherApiMedia = new MyLauncherApiMedia();
-        LauncherApiNews  = new MyLauncherApiNews();
+        return Task.FromResult(0);
+    }
+
+    public override void Dispose()
+    {
+        using (ThisInstanceLock.EnterScope())
+        {
+            if (IsDisposed)
+                return;
+
+            GameInstaller?.Free();
+            GameInstaller = null;
+            base.Dispose();
+        }
     }
 }
 ```
 
 > [!TIP]
-> The `InitializeAsync` method is the correct place to perform async setup (HTTP calls, file reads, etc.), because `PluginPresetConfigBase` inherits `InitializableTask` which ensures the method is invoked once before any property is accessed.
+> The `InitAsync` method is the correct place to perform async setup (HTTP calls, file reads, etc.), because `PluginPresetConfigBase` inherits `InitializableTask`. The base class does not enforce one-time initialization or initialize on property access; add caching or refresh rules when needed.
 
 ---
 
 ## 4. Implementing `IGameManager`
 
-`GameManagerBase` (in `Management/GameManagerBase.cs`) provides the default implementation wiring. Override the members you need:
+`GameManagerBase` (in `Management/GameManagerBase.cs`) provides the default implementation wiring. Override the required members below. Game launching uses the [update1 extension hooks](update1.md#game-runtime-hooks).
 
 ```csharp
 using Hi3Helper.Plugin.Core.Management;
+using Hi3Helper.Plugin.Core.Utility;
+using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices.Marshalling;
+using System.Threading;
+using System.Threading.Tasks;
 
 [GeneratedComClass]
 public partial class MyGameManager : GameManagerBase
 {
-    // Return a path to the game's executable (used by the launcher to launch the game)
-    public override void GetGameExecutablePath(out string? result)
-        => result = @"C:\Games\MyGame\MyGame.exe";
+    protected override HttpClient ApiResponseHttpClient { get; set; } =
+        new PluginHttpClientBuilder().Create();
 
-    // Called by the launcher when the user clicks "Play"
-    public override void LaunchGame(string? additionalArgs, out bool isSuccess)
+    protected override bool IsInstalled => !string.IsNullOrEmpty(CurrentGameInstallPath) &&
+                                           CurrentGameVersion != GameVersion.Empty &&
+                                           File.Exists(Path.Combine(CurrentGameInstallPath, "MyGame.exe"));
+
+    protected override bool HasUpdate => IsInstalled &&
+                                         ApiGameVersion != GameVersion.Empty &&
+                                         CurrentGameVersion != ApiGameVersion;
+
+    protected override bool HasPreload => IsInstalled &&
+                                          ApiPreloadGameVersion != GameVersion.Empty;
+
+    protected override Task<int> InitAsync(CancellationToken token)
     {
-        // Start the game process
-        var psi = new System.Diagnostics.ProcessStartInfo(
-            @"C:\Games\MyGame\MyGame.exe", additionalArgs ?? "")
-        {
-            UseShellExecute = true,
-            WorkingDirectory = @"C:\Games\MyGame\"
-        };
-        System.Diagnostics.Process.Start(psi);
-        isSuccess = true;
+        token.ThrowIfCancellationRequested();
+        LoadConfig();
+
+        // Fetch ApiGameVersion and, when available, ApiPreloadGameVersion here.
+        return Task.FromResult(0);
+    }
+
+    protected override void SetCurrentGameVersionInner(in GameVersion gameVersion) => SaveConfig();
+
+    protected override void SetGamePathInner(string gamePath) => SaveConfig();
+
+    public override void LoadConfig() { /* Read persisted path/version here. */ }
+
+    public override void SaveConfig() { /* Persist CurrentGameInstallPath/CurrentGameVersion here. */ }
+
+    protected override Task<string?> FindExistingInstallPathAsyncInner(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult<string?>(null); // Add registry/store discovery here.
     }
 }
 ```
@@ -227,75 +301,97 @@ public partial class MyGameManager : GameManagerBase
 
 ## 5. Implementing `IGameInstaller`
 
-`GameInstallerBase` supplies the COM plumbing. Async methods use `ComAsyncResult` (see [section 9](#9-async-patterns-with-comasyncresult)).
+`GameInstallerBase` supplies the COM plumbing. Async methods use `ComAsyncResult` (see [section 9](#9-async-patterns-with-comasyncresult)). Pass the game manager to its constructor and override the `Inner` methods. The example below demonstrates progress reporting; replace it with your game's installation logic.
 
 ```csharp
 using Hi3Helper.Plugin.Core.Management;
-using Hi3Helper.Plugin.Core.Utility;
-using System;
+using System.IO;
 using System.Runtime.InteropServices.Marshalling;
 using System.Threading;
 using System.Threading.Tasks;
 
 [GeneratedComClass]
-public partial class MyGameInstaller : GameInstallerBase
+public partial class MyGameInstaller(IGameManager manager) : GameInstallerBase(manager)
 {
+    protected override Task<int> InitAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(0);
+    }
+
     // ---- Size queries ----
 
-    protected override async Task<long> GetGameSizeAsync(
+    protected override Task<long> GetGameSizeAsyncInner(
         GameInstallerKind kind, CancellationToken token)
     {
-        // Return the total size in bytes for the given installer kind
-        return kind switch
+        // Return the total size in bytes for the given installer kind.
+        return Task.FromResult(kind switch
         {
             GameInstallerKind.Install => 30_000_000_000L,
             GameInstallerKind.Update  => 1_500_000_000L,
-            _ => 0L
-        };
+            _                        => 0L
+        });
     }
 
-    protected override async Task<long> GetGameDownloadedSizeAsync(
+    protected override Task<long> GetGameDownloadedSizeAsyncInner(
         GameInstallerKind kind, CancellationToken token)
-    {
-        return 0L; // query local disk for already-downloaded bytes
-    }
+        => Task.FromResult(0L); // Query local disk for already-downloaded bytes.
 
     // ---- Installation ----
 
-    protected override async Task StartInstallAsync(
-        string installDir,
-        InstallProgressDelegate? progressDelegate,
-        CancellationToken token)
+    protected override async Task StartInstallAsyncInner(
+        InstallProgressDelegate?      progressDelegate,
+        InstallProgressStateDelegate? progressStateDelegate,
+        CancellationToken             token)
     {
-        // Download and extract — report progress via progressDelegate
-        var progress = new InstallProgress { TotalBytes = 30_000_000_000L };
-        for (long downloaded = 0; downloaded < progress.TotalBytes; downloaded += 1024 * 1024)
+        string installDir = EnsureAndGetGamePath();
+
+        // Example progress only — replace with your download/extraction routine.
+        var progress = new InstallProgress
+        {
+            TotalBytesToDownload = 30_000_000_000L
+        };
+
+        progressStateDelegate?.Invoke(InstallProgressState.Download);
+        while (progress.DownloadedBytes < progress.TotalBytesToDownload)
         {
             token.ThrowIfCancellationRequested();
-            progress.DownloadedBytes = downloaded;
+            progress.DownloadedBytes = System.Math.Min(progress.DownloadedBytes + 1024 * 1024, progress.TotalBytesToDownload);
             progressDelegate?.Invoke(in progress);
             await Task.Delay(10, token);
         }
+
+        progressStateDelegate?.Invoke(InstallProgressState.Completed);
     }
 
-    // ---- Repair / Update ----
+    // ---- Update / Preload ----
 
-    protected override Task StartRepairAsync(
-        string installDir, InstallProgressDelegate? progressDelegate, CancellationToken token)
-        => StartInstallAsync(installDir, progressDelegate, token); // simplified
+    protected override Task StartUpdateAsyncInner(
+        InstallProgressDelegate?      progressDelegate,
+        InstallProgressStateDelegate? progressStateDelegate,
+        CancellationToken             token)
+        => StartInstallAsyncInner(progressDelegate, progressStateDelegate, token); // Simplified.
 
-    protected override Task StartUpdateAsync(
-        string installDir, InstallProgressDelegate? progressDelegate, CancellationToken token)
-        => StartInstallAsync(installDir, progressDelegate, token); // simplified
+    protected override Task StartPreloadAsyncInner(
+        InstallProgressDelegate?      progressDelegate,
+        InstallProgressStateDelegate? progressStateDelegate,
+        CancellationToken             token)
+        => StartInstallAsyncInner(progressDelegate, progressStateDelegate, token); // Simplified.
 
     // ---- Uninstall (from IGameUninstaller) ----
 
-    protected override Task StartUninstallAsync(string installDir, CancellationToken token)
+    protected override Task UninstallAsyncInner(CancellationToken token)
     {
-        if (System.IO.Directory.Exists(installDir))
-            System.IO.Directory.Delete(installDir, recursive: true);
+        token.ThrowIfCancellationRequested();
+        string installDir = EnsureAndGetGamePath();
+        // This example assumes the directory contains only files owned by the game.
+        if (Directory.Exists(installDir))
+            Directory.Delete(installDir, recursive: true);
+
         return Task.CompletedTask;
     }
+
+    public override void Dispose() => IsDisposed = true;
 }
 ```
 
@@ -303,52 +399,71 @@ public partial class MyGameInstaller : GameInstallerBase
 
 ## 6. Implementing the Launcher API
 
+Fetch and cache content in `InitAsync`. The getters return unmanaged entry arrays populated through the entry types' write methods; see [entry ownership](utilities.md#entry-array-ownership).
+
 ### Media (`ILauncherApiMedia`)
 
 Provides background images, icons, and other visual assets to the launcher.
 
 ```csharp
+using Hi3Helper.Plugin.Core;
+using Hi3Helper.Plugin.Core.Management;
 using Hi3Helper.Plugin.Core.Management.Api;
-using System.Collections.Generic;
+using Hi3Helper.Plugin.Core.Utility;
+using System;
 using System.Net.Http;
 using System.Runtime.InteropServices.Marshalling;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 [GeneratedComClass]
 public partial class MyLauncherApiMedia : LauncherApiMediaBase
 {
-    private static readonly HttpClient _http = new();
+    protected override HttpClient ApiResponseHttpClient { get; set; } = new PluginHttpClientBuilder().Create();
 
-    protected override async Task<LauncherBackgroundEntry?> GetBackgroundAsync(
-        string locale, CancellationToken token)
+    protected override Task<int> InitAsync(CancellationToken token)
     {
-        // Fetch from your CDN and return a LauncherBackgroundEntry
-        return new LauncherBackgroundEntry
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(0); // Fetch/cache real media here.
+    }
+
+    public override void GetBackgroundFlag(out LauncherBackgroundFlag result) => result = LauncherBackgroundFlag.IsSourceFile | LauncherBackgroundFlag.TypeIsImage;
+
+    public override void GetLogoFlag(out LauncherBackgroundFlag result) => result = LauncherBackgroundFlag.None;
+
+    public override void GetBackgroundEntries(out nint handle,
+                                              out int  count,
+                                              out bool isDisposable,
+                                              out bool isAllocated)
+    {
+        var memory = PluginDisposableMemory<LauncherPathEntry>.Alloc(1);
+        try
         {
-            BackgroundUrl  = "https://cdn.example.com/bg.jpg",
-            ThumbnailUrl   = "https://cdn.example.com/bg_thumb.jpg",
-            FallbackColor  = "#1A1A2E"
-        };
+            memory[0].Write("https://cdn.example.com/bg.jpg", Span<byte>.Empty);
+            handle       = memory.AsSafePointer();
+            count        = 1;
+            isDisposable = true;
+            isAllocated  = true;
+            // Ownership transfers with the returned array; do not dispose it here.
+        }
+        catch
+        {
+            memory[0].Dispose();
+            memory.Dispose();
+            throw;
+        }
     }
 
-    protected override async Task<List<LauncherCarouselEntry>?> GetCarouselEntriesAsync(
-        string locale, CancellationToken token)
+    public override void GetLogoOverlayEntries(out nint handle,
+                                               out int  count,
+                                               out bool isDisposable,
+                                               out bool isAllocated)
     {
-        return
-        [
-            new LauncherCarouselEntry
-            {
-                ImageUrl  = "https://cdn.example.com/banner1.jpg",
-                TargetUrl = "https://example.com/news/1"
-            }
-        ];
+        handle       = 0;
+        count        = 0;
+        isDisposable = false;
+        isAllocated  = false;
     }
-
-    protected override async Task<List<LauncherPathEntry>?> GetLauncherPathEntriesAsync(
-        string locale, CancellationToken token)
-        => null; // optional
 }
 ```
 
@@ -357,8 +472,11 @@ public partial class MyLauncherApiMedia : LauncherApiMediaBase
 Provides the news / events feed shown in the launcher.
 
 ```csharp
+using Hi3Helper.Plugin.Core;
+using Hi3Helper.Plugin.Core.Management;
 using Hi3Helper.Plugin.Core.Management.Api;
-using System.Collections.Generic;
+using Hi3Helper.Plugin.Core.Utility;
+using System.Net.Http;
 using System.Runtime.InteropServices.Marshalling;
 using System.Threading;
 using System.Threading.Tasks;
@@ -366,36 +484,82 @@ using System.Threading.Tasks;
 [GeneratedComClass]
 public partial class MyLauncherApiNews : LauncherApiNewsBase
 {
-    protected override async Task<List<LauncherNewsEntry>?> GetNewsEntriesAsync(
-        string locale, CancellationToken token)
+    protected override HttpClient ApiResponseHttpClient { get; set; } = new PluginHttpClientBuilder().Create();
+
+    protected override Task<int> InitAsync(CancellationToken token)
     {
-        return
-        [
-            new LauncherNewsEntry
-            {
-                Title      = "Version 2.0 is here!",
-                Content    = "A brand new chapter begins.",
-                Url        = "https://example.com/news/v2",
-                ImageUrl   = "https://cdn.example.com/news1.jpg",
-                EntryType  = LauncherNewsEntryType.News,
-                PublishDate = new System.DateTime(2025, 6, 1)
-            }
-        ];
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(0); // Fetch/cache real news here.
     }
 
-    protected override async Task<List<LauncherSocialMediaEntry>?> GetSocialMediaEntriesAsync(
-        string locale, CancellationToken token)
+    public override void GetNewsEntries(out nint handle,
+                                        out int  count,
+                                        out bool isDisposable,
+                                        out bool isAllocated)
     {
-        return
-        [
-            new LauncherSocialMediaEntry
-            {
-                Name    = "Twitter / X",
-                Url     = "https://twitter.com/example",
-                IconUrl = "https://cdn.example.com/twitter.png",
-                Flag    = LauncherSocialMediaEntryFlag.Twitter
-            }
-        ];
+        var memory = PluginDisposableMemory<LauncherNewsEntry>.Alloc(1);
+        try
+        {
+            memory[0].Write("Version 2.0 is here!",
+                            "A brand new chapter begins.",
+                            "https://example.com/news/v2",
+                            "2025-06-01",
+                            LauncherNewsEntryType.Notice);
+
+            handle       = memory.AsSafePointer();
+            count        = 1;
+            isDisposable = true;
+            isAllocated  = true;
+        }
+        catch
+        {
+            memory[0].Dispose();
+            memory.Dispose();
+            throw;
+        }
+    }
+
+    public override void GetCarouselEntries(out nint handle, out int count,
+        out bool isDisposable, out bool isAllocated)
+    {
+        var memory = PluginDisposableMemory<LauncherCarouselEntry>.Alloc(1);
+        try
+        {
+            memory[0].Write(null, "https://cdn.example.com/banner1.jpg", "https://example.com/news/1");
+            handle       = memory.AsSafePointer();
+            count        = 1;
+            isDisposable = true;
+            isAllocated  = true;
+        }
+        catch
+        {
+            memory[0].Dispose();
+            memory.Dispose();
+            throw;
+        }
+    }
+
+    public override void GetSocialMediaEntries(out nint handle, out int count,
+        out bool isDisposable, out bool isAllocated)
+    {
+        var memory = PluginDisposableMemory<LauncherSocialMediaEntry>.Alloc(1);
+        try
+        {
+            memory[0].WriteDescription("Twitter / X");
+            memory[0].WriteClickUrl("https://twitter.com/example");
+            memory[0].WriteIcon("https://cdn.example.com/twitter.png");
+
+            handle       = memory.AsSafePointer();
+            count        = 1;
+            isDisposable = true;
+            isAllocated  = true;
+        }
+        catch
+        {
+            memory[0].Dispose();
+            memory.Dispose();
+            throw;
+        }
     }
 }
 ```
@@ -408,19 +572,23 @@ Inherit `PluginSelfUpdateBase` and supply the CDN base URLs and an `HttpClient`.
 
 ```csharp
 using Hi3Helper.Plugin.Core.Update;
+using Hi3Helper.Plugin.Core.Utility;
+using System;
 using System.Net.Http;
+using System.Runtime.InteropServices.Marshalling;
 
-public class MyPluginSelfUpdater : PluginSelfUpdateBase
+[GeneratedComClass]
+public partial class MyPluginSelfUpdater : PluginSelfUpdateBase
 {
-    // One or more CDN mirror URLs. Each must end with '/'.
-    protected override ReadOnlySpan<string> BaseCdnUrlSpan =>
+    private static readonly string[] CdnRoots =
     [
         "https://cdn-primary.example.com/myplugin/",
         "https://cdn-mirror.example.com/myplugin/"
     ];
 
-    // HttpClient used exclusively for downloading updates
-    protected override HttpClient UpdateHttpClient { get; } = new HttpClient();
+    protected override ReadOnlySpan<string> BaseCdnUrlSpan => CdnRoots;
+
+    protected override HttpClient UpdateHttpClient { get; } = new PluginHttpClientBuilder().Create();
 }
 ```
 
@@ -431,30 +599,32 @@ private readonly MyPluginSelfUpdater _selfUpdater = new();
 
 public override void GetPluginSelfUpdater(out IPluginSelfUpdate? selfUpdate)
     => selfUpdate = _selfUpdater;
+
+// The complete MyPlugin example above also frees the updater in Dispose().
 ```
 
-The launcher will call `TryPerformUpdateAsync` with `checkForUpdatesOnly: true` to detect updates, and then again with `checkForUpdatesOnly: false` to download and apply them. Both cases are handled by `PluginSelfUpdateBase.TryPerformUpdateAsync` automatically.
+`PluginSelfUpdateBase.TryPerformUpdateAsync` uses `checkForUpdatesOnly: true` to detect updates and `false` to download the update files. Both cases are handled by `PluginSelfUpdateBase.TryPerformUpdateAsync` automatically. The launcher coordinates replacement of the loaded DLL.
 
 ---
 
 ## 8. Registering exports
 
-Create a single class that inherits `SharedStaticV1Ext<T>` to auto-register all standard and optional exports. Then expose the `GetApiExport` entry point as an `UnmanagedCallersOnly` export.
+Create a single class that inherits `SharedStaticV1Ext<T>` to auto-register all standard and optional exports. Then expose the `TryGetApiExport` entry point as an `UnmanagedCallersOnly` export.
 
 ```csharp
 using Hi3Helper.Plugin.Core;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-// Must inherit SharedStaticV1Ext<T> (not SharedStatic directly) to include
-// all optional v0.1 extension exports (locale, Discord RP, etc.)
+// Inherit SharedStaticV1Ext<T> to include
+// all optional v0.1 extension exports (game launch, Discord RP, etc.)
 public partial class MyPluginExports : SharedStaticV1Ext<MyPluginExports>
 {
     [ModuleInitializer]
     public static void Initialize()
     {
         // Load<T> creates one instance of MyPlugin and stores it as the active IPlugin.
-        // It must be called before the launcher calls GetApiExport.
+        // It must be called before the launcher calls TryGetApiExport.
         Load<MyPlugin>();
     }
 }
@@ -465,8 +635,8 @@ public static partial class PluginEntryPoint
     /// Called by the launcher to obtain a function pointer for any named plugin export.
     /// Returns 0 on success, int.MinValue if the name is unknown.
     /// </summary>
-    [UnmanagedCallersOnly(EntryPoint = "GetApiExport")]
-    public static unsafe int GetApiExport(char* apiName, void** outPtr)
+    [UnmanagedCallersOnly(EntryPoint = "TryGetApiExport", CallConvs = [typeof(CallConvCdecl)])]
+    public static unsafe int TryGetApiExport(char* apiName, void** outPtr)
         => SharedStatic.TryGetApiExportPointer(apiName, outPtr);
 }
 ```
@@ -496,20 +666,19 @@ public static partial class PluginEntryPoint
 
 ## 9. Async patterns with `ComAsyncResult`
 
-All async operations in the plugin system return a `nint` that points to a `ComAsyncResult`. The launcher calls `ComAsyncExtension.AsTask<T>(nint)` to convert that pointer into an awaitable .NET task.
+All async operations in the plugin system return a `nint` that points to a `ComAsyncResult`. The base classes handle marshalling for their protected Task-based overrides.
 
 Inside your base class implementations the conversion is already handled — just write normal `async Task<T>` methods. If you ever need to marshal manually:
 
 ```csharp
-// Inside an IGameInstaller method (already done by GameInstallerBase):
-public void StartInstallAsync(string installDir, InstallProgressDelegate? progress,
-    in Guid cancelToken, out nint result)
+using Hi3Helper.Plugin.Core.Utility;
+using System.Threading.Tasks;
+
+// For a custom Task<long>-based export:
+public static class MyAsyncExports
 {
-    CancellationTokenSource cts = ComCancellationTokenVault.RegisterToken(in cancelToken);
-    result = StartInstallAsync(installDir, progress, cts.Token).AsResult();
-    //                                                          ^^^^^^^^^
-    //   Extension method from ComAsyncExtension that boxes the Task<T>
-    //   into a ComAsyncResult and returns its pointer.
+    public static nint GetSizeAsync()
+        => Task.FromResult(30_000_000_000L).AsResult();
 }
 ```
 
@@ -523,6 +692,7 @@ public void StartInstallAsync(string installDir, InstallProgressDelegate? progre
 <Project>
   <PropertyGroup>
     <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <!-- Set true only for DebugNoReflection / ReleaseNoReflection -->
     <IlcDisableReflection>false</IlcDisableReflection>
@@ -538,29 +708,46 @@ dotnet publish -p:PublishProfile=NativeAOT -c Release
 
 The output directory contains the compiled plugin `.dll` ready for deployment.
 
+For the optional **Hot-Swappable Plugin** feature, see [NativeDllMain Integration](native-dll-main.md). Our Heaven Burns Red plugin uses this package and a `DllProcessAttach` export for the test project's free/load check.
+
 ---
 
 ## 11. Build configurations
+
+When using the NuGet package, the plugin's `Configuration` selects the corresponding compiled Core variant for its target framework. The package includes all four variants for both `net10.0` and `net11.0`:
 
 | Configuration | `MANUALCOM` | `USELIGHTWEIGHTJSONPARSER` | Notes |
 |---------------|:-----------:|:--------------------------:|-------|
 | `Debug`               |             |             | Standard debug build with reflection |
 | `Release`             |             |             | Standard release build with reflection |
-| `DebugNoReflection`   | ✓           | ✓           | NativeAOT debug; manual COM wrappers, no `System.Text.Json` serializer |
+| `DebugNoReflection`   | ✓           | ✓           | NativeAOT debug; manual COM wrappers, explicit JSON parsing |
 | `ReleaseNoReflection` | ✓           | ✓           | NativeAOT release; full tree-shaking |
 
 - `MANUALCOM` switches the COM interop layer from `ComInterfaceMarshaller<T>` to hand-rolled ABI wrappers in the `ABI/` folder.
-- `USELIGHTWEIGHTJSONPARSER` disables the `JsonSerializer` API surface inside the library, which eliminates a large reflection-required rooted type set. Use `Utf8JsonReader`/`Utf8JsonWriter` or `JsonDocument` in your own code.
+- `USELIGHTWEIGHTJSONPARSER` selects explicit JSON parsing in the parts of the library that support it. Source-generated serializers, such as the game-settings serializer, remain available. Use `Utf8JsonReader`/`Utf8JsonWriter` or `JsonDocument` in your own code.
+
+Custom configuration names use the package's `Release` variant by default. To choose a different variant, set `Hi3HelperPluginCoreConfiguration` in your plugin project. For example:
+
+```xml
+<PropertyGroup Condition="'$(Configuration)' == 'Production'">
+  <Hi3HelperPluginCoreConfiguration>ReleaseNoReflection</Hi3HelperPluginCoreConfiguration>
+  <DefineConstants>$(DefineConstants);USELIGHTWEIGHTJSONPARSER;MANUALCOM</DefineConstants>
+</PropertyGroup>
+```
+
+The package selects a precompiled Core assembly; it does not set your plugin's compiler constants or NativeAOT publish options. Keep your plugin's conditional code consistent with the chosen Core variant and use the [publish profile](#10-nativeaot-publishing). With a `ProjectReference`, the Core project is built from source using its own configuration and compiler constants.
 
 ---
 
 ## Summary
 
-1. Add `Hi3Helper.Plugin.Core` NuGet reference to a net10.0 class library.
+1. Add `Hi3Helper.Plugin.Core` NuGet reference to a net11.0 class library.
 2. Subclass `PluginBase` → override metadata and `GetPresetConfig`.
-3. Subclass `PluginPresetConfigBase` → override all abstract properties; instantiate sub-systems in `InitializeAsync`.
+3. Subclass `PluginPresetConfigBase` → override all abstract properties; instantiate sub-systems in `InitAsync`.
 4. Subclass `GameManagerBase`, `GameInstallerBase`, `LauncherApiMediaBase`, `LauncherApiNewsBase` as needed.
 5. Subclass `PluginSelfUpdateBase` if the plugin should self-update.
 6. Create a class that inherits `SharedStaticV1Ext<T>` and calls `Load<TPlugin>()` in a `[ModuleInitializer]`.
-7. Expose `GetApiExport` as `[UnmanagedCallersOnly]`.
+7. Expose `TryGetApiExport` as `[UnmanagedCallersOnly]`.
 8. Publish with NativeAOT.
+
+See [API Extensions](extensions.md), [Async Interop](async-interop.md), and the [Wuthering Waves](plugin-example-wuwa.md) and [Heaven Burns Red](plugin-example-hbr.md) walkthroughs for additional implementation examples.

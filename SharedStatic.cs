@@ -4,7 +4,7 @@ using Hi3Helper.Plugin.Core.Utility;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
@@ -12,6 +12,7 @@ using System.Runtime.InteropServices.Marshalling;
 
 #if MANUALCOM
 using Hi3Helper.Plugin.Core.ABI;
+using System.Runtime.CompilerServices;
 #endif
 
 #pragma warning disable CS8500
@@ -102,16 +103,17 @@ public class SharedStatic
     internal static Uri?                            ProxyHost;
     internal static string?                         ProxyUsername;
     internal static string?                         ProxyPassword;
-    
-    public static string               PluginLocaleCode       { get; internal set; } = "en-us";
-    public static readonly GameVersion LibraryStandardVersion = new(0, 1, 6, 2);
+
+    public static          string      PluginLocaleCode { get; internal set; } = "en-us";
     public static readonly ILogger     InstanceLogger         = new SharedLogger();
+    public static readonly GameVersion LibraryStandardVersion = Assembly.GetExecutingAssembly().GetName().Version;
 
 #if DEBUG
-    internal static bool IsDebug = true;
+    public static bool IsDebug = true;
 #else
-    internal static bool IsDebug = false;
+    public static bool IsDebug = false;
 #endif
+
     internal static unsafe GameVersion CurrentPluginVersion => *(GameVersion*)GetPluginVersion();
     #endregion
 
@@ -181,29 +183,10 @@ public class SharedStatic
     }
 
     /// <summary>
-    /// Gets the pointer of the current plugin's version.<br/>
-    /// If DebugNoReflection or ReleaseNoReflection build configuration is used, the pointer of <see cref="_currentDllVersion"/> will be returned.
-    /// Otherwise, the plugin will auto-detect the version defined by the .csproj file (via <see cref="System.Reflection.Assembly"/>).
+    /// Gets the pointer of the current plugin's version.
     /// </summary>
     private static unsafe void* GetPluginVersion()
-    {
-        try
-        {
-            Version? versionAssembly = _thisPluginInstance?.GetType().Assembly.GetName().Version;
-            if (versionAssembly == null)
-            {
-                InstanceLogger.LogTrace("versionAssembly is null");
-                return _currentDllVersion.AsPointer();
-            }
-
-            _currentDllVersion = new GameVersion(versionAssembly.Major, versionAssembly.Minor, versionAssembly.Build, versionAssembly.Revision);
-            return _currentDllVersion.AsPointer();
-        }
-        catch
-        {
-            return _currentDllVersion.AsPointer();
-        }
-    }
+        => _currentDllVersion.AsPointer();
 
     /// <summary>
     /// Gets the COM interface pointer of the <see cref="IPlugin"/> instance.
@@ -336,22 +319,25 @@ public class SharedStatic
     /// <summary>
     /// Specify which <see cref="IPlugin"/> instance to load and use in this plugin.
     /// </summary>
+    /// <param name="interceptDllVersionTo">A version to be used instead of the one provided by the assembly (.dll) file.</param>
     /// <typeparam name="TPlugin">A member of COM Interface of <see cref="IPlugin"/>.</typeparam>
     protected static void Load<TPlugin>(GameVersion interceptDllVersionTo = default)
         where TPlugin : class, IPlugin, new()
     {
+        if (_thisPluginInstance != null)
+            return;
+
         if (interceptDllVersionTo != GameVersion.Empty)
         {
             _currentDllVersion = interceptDllVersionTo;
         }
-
-        if (_thisPluginInstance != null)
+        else
         {
-            return;
+            Version? version = typeof(TPlugin).Assembly.GetName().Version;
+            _currentDllVersion = version;
         }
 
-        TPlugin instance = new();
-        _thisPluginInstance = instance;
+        _thisPluginInstance = new TPlugin();
     }
 
     /// <summary>

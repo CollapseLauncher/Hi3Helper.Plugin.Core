@@ -4,7 +4,34 @@
   href: getting-started.md
 - name: Creating a Plugin
   href: create-plugin.md
+- name: Plugin Example - Wuthering Waves
+  href: plugin-example-wuwa.md
+- name: Plugin Example - Heaven Burns Red
+  href: plugin-example-hbr.md
+- name: Hot-Swappable Plugin (NativeDllMain)
+  href: native-dll-main.md
 - name: Utilities
   href: utilities.md
 - name: Advanced Topics
   href: advanced.md
+- name: API Extensions
+  href: extensions.md
+  items:
+    - name: Update1 - Runtime, CDN, and DNS
+      href: update1.md
+    - name: Update2 - Discord Rich Presence
+      href: update2.md
+    - name: Update3 - Resizable Windows
+      href: update3.md
+    - name: Update4 - Speed Throttling
+      href: update4.md
+    - name: Update5 - Per-File Progress
+      href: update5.md
+    - name: Update6 - Game Settings
+      href: update6.md
+    - name: Update7 - Migration and Module Paths
+      href: update7.md
+- name: Async Interop and Cancellation
+  href: async-interop.md
+- name: Validation and Troubleshooting
+  href: testing.md

@@ -5,6 +5,7 @@ using System.Buffers.Text;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using System.Threading;
 // ReSharper disable ReplaceWithPrimaryConstructorParameter
 // ReSharper disable UnusedMember.Global
 
@@ -116,15 +117,27 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     }
 
     /// <summary>
+    /// Indicates when this entry is empty.
+    /// </summary>
+    public readonly bool IsEmpty => _iconPath == null &&
+                                    _iconHoverPath == null &&
+                                    _qrPath == null &&
+                                    _qrImageDescription == null &&
+                                    _socialMediaDescription == null &&
+                                    _socialMediaClickUrl == null &&
+                                    _childEntryHandle == null &&
+                                    Flags == default;
+
+    /// <summary>
     /// Write <see cref="IconPath"/> as a path or URL.
     /// </summary>
     /// <param name="path">The path/URL to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteIcon(string? path)
     {
-        _iconPath = FreeAndWriteFromString(_iconPath, path);
-        Flags |= ~LauncherSocialMediaEntryFlag.IconIsDataBuffer;
-        Flags |= LauncherSocialMediaEntryFlag.IconIsPath;
+        _iconPath =  FreeAndWriteFromString(_iconPath, path);
+        Flags     &= ~LauncherSocialMediaEntryFlag.IconIsDataBuffer;
+        Flags     |= LauncherSocialMediaEntryFlag.IconIsPath;
     }
 
     /// <summary>
@@ -134,9 +147,9 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteIcon(ReadOnlySpan<byte> buffer)
     {
-        _iconPath = FreeAndWriteFromByte(_iconPath, buffer);
-        Flags |= ~LauncherSocialMediaEntryFlag.IconIsPath;
-        Flags |= LauncherSocialMediaEntryFlag.IconIsDataBuffer;
+        _iconPath =  FreeAndWriteFromByte(_iconPath, buffer);
+        Flags     &= ~LauncherSocialMediaEntryFlag.IconIsPath;
+        Flags     |= LauncherSocialMediaEntryFlag.IconIsDataBuffer;
     }
 
     /// <summary>
@@ -146,9 +159,9 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteIconHover(string? path)
     {
-        _iconHoverPath = FreeAndWriteFromString(_iconHoverPath, path);
-        Flags |= ~LauncherSocialMediaEntryFlag.IconHoverIsDataBuffer;
-        Flags |= LauncherSocialMediaEntryFlag.IconHoverIsPath;
+        _iconHoverPath =  FreeAndWriteFromString(_iconHoverPath, path);
+        Flags          &= ~LauncherSocialMediaEntryFlag.IconHoverIsDataBuffer;
+        Flags          |= LauncherSocialMediaEntryFlag.IconHoverIsPath;
     }
 
     /// <summary>
@@ -158,9 +171,9 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteIconHover(ReadOnlySpan<byte> buffer)
     {
-        _iconHoverPath = FreeAndWriteFromByte(_iconHoverPath, buffer);
-        Flags |= ~LauncherSocialMediaEntryFlag.IconHoverIsPath;
-        Flags |= LauncherSocialMediaEntryFlag.IconHoverIsDataBuffer;
+        _iconHoverPath =  FreeAndWriteFromByte(_iconHoverPath, buffer);
+        Flags          &= ~LauncherSocialMediaEntryFlag.IconHoverIsPath;
+        Flags          |= LauncherSocialMediaEntryFlag.IconHoverIsDataBuffer;
     }
 
     /// <summary>
@@ -170,9 +183,9 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteQrImage(string? path)
     {
-        _qrPath = FreeAndWriteFromString(_qrPath, path);
-        Flags |= ~LauncherSocialMediaEntryFlag.QrImageIsDataBuffer;
-        Flags |= LauncherSocialMediaEntryFlag.QrImageIsPath;
+        _qrPath =  FreeAndWriteFromString(_qrPath, path);
+        Flags   &= ~LauncherSocialMediaEntryFlag.QrImageIsDataBuffer;
+        Flags   |= LauncherSocialMediaEntryFlag.QrImageIsPath;
     }
 
     /// <summary>
@@ -182,9 +195,9 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteQrImage(ReadOnlySpan<byte> buffer)
     {
-        _qrPath = FreeAndWriteFromByte(_qrPath, buffer);
-        Flags |= ~LauncherSocialMediaEntryFlag.QrImageIsPath;
-        Flags |= LauncherSocialMediaEntryFlag.QrImageIsDataBuffer;
+        _qrPath =  FreeAndWriteFromByte(_qrPath, buffer);
+        Flags   &= ~LauncherSocialMediaEntryFlag.QrImageIsPath;
+        Flags   |= LauncherSocialMediaEntryFlag.QrImageIsDataBuffer;
     }
 
     /// <summary>
@@ -270,7 +283,8 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (_isFreed == 1) return;
+        if (Interlocked.Exchange(ref _isFreed, 1) == 1)
+            return;
 
         Utf8StringMarshaller.Free(_iconPath);
         Utf8StringMarshaller.Free(_iconHoverPath);
@@ -280,10 +294,6 @@ public unsafe struct LauncherSocialMediaEntry() : IDisposable
         Utf8StringMarshaller.Free(_socialMediaClickUrl);
 
         if (_childEntryHandle != null)
-        {
             _childEntryHandle->Dispose();
-        }
-
-        _isFreed = 1;
     }
 }

@@ -32,12 +32,11 @@ public static partial class PluginPInvokeExtension
             return false;
         }
 
-        delegate* unmanaged[Cdecl]<nint, out nint, int> tryGetApiExportCallback =
-            (delegate* unmanaged[Cdecl]<nint, out nint, int>)tryGetApiExportP;
-
-        int tryResult = tryGetApiExportCallback(exportName.GetPinnableStringPointerSafe(), out exportP);
-
-        return tryResult == 0 &&
-               exportP != nint.Zero;
+        fixed (char* exportNameP = &exportName.GetPinnableStringReference())
+        {
+            int hResult = ((delegate* unmanaged[Cdecl]<char*, out nint, int>)tryGetApiExportP)(exportNameP, out exportP);
+            return hResult == 0 &&
+                   exportP != nint.Zero;
+        }
     }
 }

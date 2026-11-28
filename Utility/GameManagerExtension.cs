@@ -139,11 +139,16 @@ public static class GameManagerExtension
                 return (false, new COMException("Cannot cast IPluginPresetConfig interface to pointer!"));
             }
 
-            nint argumentsP   = startArgument.GetPinnableStringPointerSafe();
-            int  argumentsLen = startArgument?.Length ?? 0;
-
+            nint taskResult;
+            int  hResult;
             Guid cancelTokenGuid = Guid.CreateVersion7();
-            int hResult = launchGameFromGameManagerAsyncCallback(gameManagerP,
+
+            fixed (char* argumentsPtr = &startArgument.GetPinnableStringReference())
+            {
+                nint argumentsP   = (nint)argumentsPtr;
+                int  argumentsLen = startArgument?.Length ?? 0;
+
+                hResult = launchGameFromGameManagerAsyncCallback(gameManagerP,
                                                                  pluginP,
                                                                  presetConfigP,
                                                                  printGameLogCallbackP,
@@ -152,7 +157,8 @@ public static class GameManagerExtension
                                                                  isRunBoosted ? 1 : 0,
                                                                  (int)processPriority,
                                                                  ref cancelTokenGuid,
-                                                                 out nint taskResult);
+                                                                 out taskResult);
+            }
 
             if (taskResult == nint.Zero)
             {
@@ -420,14 +426,20 @@ public static class GameManagerExtension
                 return (false, new COMException("Cannot cast IPluginPresetConfig interface to pointer!"));
             }
 
-            nint exeNameP   = executableName.GetPinnableStringPointerSafe();
-            int  exeNameLen = executableName?.Length ?? 0;
-
-            nint exeDirP   = executableDirectory.GetPinnableStringPointerSafe();
-            int  exeDirLen = executableDirectory?.Length ?? 0;
-
+            int  hResult;
+            nint taskResult;
             Guid cancelTokenGuid = Guid.CreateVersion7();
-            int hResult = startResizableWindowHookAsyncCallback(gameManagerP,
+
+            fixed (char* exeNamePtr = &executableName.GetPinnableStringReference())
+            fixed (char* exeDirPtr = &executableDirectory.GetPinnableStringReference())
+            {
+                nint exeNameP   = (nint)exeNamePtr;
+                int  exeNameLen = executableName?.Length ?? 0;
+
+                nint exeDirP   = (nint)exeDirPtr;
+                int  exeDirLen = executableDirectory?.Length ?? 0;
+
+                hResult = startResizableWindowHookAsyncCallback(gameManagerP,
                                                                 presetConfigP,
                                                                 exeNameP,
                                                                 exeNameLen,
@@ -436,7 +448,8 @@ public static class GameManagerExtension
                                                                 exeDirP,
                                                                 exeDirLen,
                                                                 ref cancelTokenGuid,
-                                                                out nint taskResult);
+                                                                out taskResult);
+            }
 
             if (taskResult == nint.Zero)
             {

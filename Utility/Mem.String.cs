@@ -250,32 +250,58 @@ public static partial class Mem
         }
     }
 
-    // ReSharper disable once IdentifierTypo
-    // ReSharper disable once CommentTypo
     /// <summary>
-    /// Get pinnable pointer of the string.
+    /// Get pinnable reference of the string characters.<br/><br/>
+    /// IMPORTANT: Make sure you're using this method within the <see langword="fixed"/> scope to
+    /// ensure that the string is pinned by the GC.
     /// </summary>
-    /// <param name="str">A string to get its pointer from.</param>
-    /// <returns>A pinned pointer of the string.</returns>
-    public static unsafe char* GetPinnableStringPointer(this string? str)
-    {
-        fixed (char* ptr = &Utf16StringMarshaller.GetPinnableReference(str))
-        {
-            return ptr;
-        }
-    }
+    public static unsafe ref readonly char GetPinnableStringReference(this string? str)
+        => ref Utf16StringMarshaller.GetPinnableReference(str);
 
-    // ReSharper disable once IdentifierTypo
-    // ReSharper disable once CommentTypo
     /// <summary>
-    /// Get pinnable pointer of the string.
+    /// Get the current pointer of the string characters.
     /// </summary>
     /// <param name="str">A string to get its pointer from.</param>
     /// <returns>A pinned pointer of the string.</returns>
-    public static unsafe nint GetPinnableStringPointerSafe(this string? str)
+    /// <safety>
+    /// This method gets a direct pointer to the current string characters and the pointer might be invalid
+    /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
+    /// Please consider using <seealso cref="GetPinnableStringReference"/> and use it within <see langword="fixed"/> scope
+    /// if your method is long-lived.
+    /// </safety>
+    public static unsafe char* GetStringPointer(this string? str)
+        => (char*)Unsafe.AsPointer(in Utf16StringMarshaller.GetPinnableReference(str));
+
+    /// <summary>
+    /// Get the current pointer of the string characters.
+    /// </summary>
+    /// <param name="str">A string to get its pointer from.</param>
+    /// <returns>A pinned pointer of the string.</returns>
+    /// <safety>
+    /// This method gets a direct pointer to the current string characters and the pointer might be invalid
+    /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
+    /// Please consider using <seealso cref="GetPinnableStringReference"/> and use it within <see langword="fixed"/> scope
+    /// if your method is long-lived.
+    /// </safety>
+    public static unsafe nint GetStringPointerSafe(this string? str)
+        => (nint)str.GetStringPointer();
+
+    /// <summary>
+    /// Get the current pointer of the string characters.
+    /// </summary>
+    /// <param name="str">A string to get its pointer from.</param>
+    /// <param name="stringP">A pinned pointer of the string.</param>
+    /// <param name="length">The length of the string.</param>
+    /// <safety>
+    /// This method gets a direct pointer to the current string characters and the pointer might be invalid
+    /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
+    /// Please consider using <seealso cref="GetPinnableStringReference"/> and use it within <see langword="fixed"/> scope
+    /// if your method is long-lived.
+    /// </safety>
+    public static unsafe void GetStringPointerAndLength(this string? str, out nint stringP, out int length)
     {
-        char* p = str.GetPinnableStringPointer();
-        return (nint)p;
+        stringP = str.GetStringPointerSafe();
+        length  = str?.Length ?? 0;
     }
 
     /// <summary>

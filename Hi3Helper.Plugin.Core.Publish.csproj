@@ -1,0 +1,61 @@
+﻿<Project>
+
+    <!-- Set these before SDK props so restore and compilation are isolated from the development project. -->
+    <PropertyGroup>
+        <BaseOutputPath>bin\Publish\</BaseOutputPath>
+        <BaseIntermediateOutputPath>obj\Publish\</BaseIntermediateOutputPath>
+        <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    </PropertyGroup>
+
+    <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+    <PropertyGroup>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <Nullable>enable</Nullable>
+        <IsAotCompatible>true</IsAotCompatible>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <AssemblyName>Hi3Helper.Plugin.Core</AssemblyName>
+        <Platforms>x64</Platforms>
+        <LangVersion>preview</LangVersion>
+        <DebugType>portable</DebugType>
+        <DebugSymbols>true</DebugSymbols>
+        <EmbedAllSources>true</EmbedAllSources>
+        <Deterministic>true</Deterministic>
+        <NoWarn>$(NoWarn);CA2256</NoWarn>
+        <Version>0.1.7.0</Version>
+        <Configurations>Debug;Release;DebugNoReflection;ReleaseNoReflection;NuGet</Configurations>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+        <!-- .NET 11 feature - Runtime Async -->
+        <Features>runtime-async=on</Features>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Remove="PluginTest\**" />
+        <EmbeddedResource Remove="PluginTest\**" />
+        <None Remove="PluginTest\**" />
+    </ItemGroup>
+
+    <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+    </ItemGroup>
+
+    <PropertyGroup Condition="'$(Configuration)'=='DebugNoReflection'">
+        <DefineConstants>$(DefineConstants);DEBUG;USELIGHTWEIGHTJSONPARSER;MANUALCOM</DefineConstants>
+        <Optimize>false</Optimize>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)'=='ReleaseNoReflection'">
+        <DefineConstants>$(DefineConstants);USELIGHTWEIGHTJSONPARSER;MANUALCOM</DefineConstants>
+        <Optimize>true</Optimize>
+    </PropertyGroup>
+
+    <Import Project="packaging\NuGet.Pack.targets" />
+
+    <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+</Project>

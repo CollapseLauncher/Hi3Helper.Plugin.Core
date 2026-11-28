@@ -27,12 +27,10 @@ public partial class SharedStaticV1Ext<T> : SharedStaticV1Ext
         InitExtension_Update4Exports();
         InitExtension_Update5Exports();
         InitExtension_Update6Exports();
+        InitExtension_Update7Exports();
     }
 
-    /// <summary>
-    /// Specify which <see cref="IPlugin"/> instance to load and use in this plugin.
-    /// </summary>
-    /// <typeparam name="TPlugin">A member of COM Interface of <see cref="IPlugin"/>.</typeparam>
+    /// <inheritdoc cref="SharedStatic.Load"/>
     protected new static void Load<TPlugin>(GameVersion interceptDllVersionTo = default)
         where TPlugin : class, IPlugin, new()
         => SharedStatic.Load<TPlugin>(interceptDllVersionTo);
