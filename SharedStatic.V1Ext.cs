@@ -1,4 +1,6 @@
-﻿namespace Hi3Helper.Plugin.Core;
+﻿using Hi3Helper.Plugin.Core.Management;
+
+namespace Hi3Helper.Plugin.Core;
 
 /// <summary>
 /// Inherited <see cref="SharedStatic"/> with additional supports for API extensions which require call or property access to derived exports.
@@ -27,4 +29,9 @@ public partial class SharedStaticV1Ext<T> : SharedStaticV1Ext
         InitExtension_Update6Exports();
         InitExtension_Update7Exports();
     }
+
+    /// <inheritdoc cref="SharedStatic.Load"/>
+    protected new static void Load<TPlugin>(GameVersion interceptDllVersionTo = default)
+        where TPlugin : class, IPlugin, new()
+        => SharedStatic.Load<TPlugin>(interceptDllVersionTo);
 }

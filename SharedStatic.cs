@@ -319,6 +319,7 @@ public class SharedStatic
     /// <summary>
     /// Specify which <see cref="IPlugin"/> instance to load and use in this plugin.
     /// </summary>
+    /// <param name="interceptDllVersionTo">A version to be used instead of the one provided by the assembly (.dll) file.</param>
     /// <typeparam name="TPlugin">A member of COM Interface of <see cref="IPlugin"/>.</typeparam>
     protected static void Load<TPlugin>(GameVersion interceptDllVersionTo = default)
         where TPlugin : class, IPlugin, new()
