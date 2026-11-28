@@ -31,7 +31,7 @@ jobs:
       with:
         dotnet-version: 11.x
 
-    - run: dotnet tool update -g docfx
+    - run: dotnet tool update Hi3Helper.Plugin.Core.csproj -g docfx
     - run: docfx ./docfx.json
 
     - name: Upload artifact
