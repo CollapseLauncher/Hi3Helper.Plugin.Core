@@ -16,6 +16,7 @@ public static partial class ComAsyncExtension
     /// A wait handle context to registers and returns a result once async operation is completed.
     /// </summary>
     private sealed unsafe class ValueTaskRegisteredWaitHandleContext<T> : IValueTaskSource<T>, IValueTaskSource
+        where T : unmanaged
     {
         private readonly nint                  _asyncResultP;
         private readonly nint                  _unmanagedWaitHandleP;

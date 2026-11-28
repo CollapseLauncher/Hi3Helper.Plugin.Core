@@ -84,6 +84,7 @@ public static partial class ComAsyncExtension
         /// <returns>An awaitable managed <see cref="ValueTask{T}"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ValueTask<T> AsValueTask<T>()
+            where T : unmanaged
             => ValueTaskRegisteredWaitHandleContext<T>.CreateValueTask(resultP.EnsureTypeIsValueTask()
                                                                               .EnsureTypeHasReturnValue());
 
