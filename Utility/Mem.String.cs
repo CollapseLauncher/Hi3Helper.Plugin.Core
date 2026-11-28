@@ -251,21 +251,29 @@ public static partial class Mem
     }
 
     /// <summary>
-    /// Get pinnable pointer of the string.
+    /// Get pinnable reference of the string characters.<br/><br/>
+    /// IMPORTANT: Make sure you're using this method within the <see langword="fixed"/> scope to
+    /// ensure that the string is pinned by the GC.
+    /// </summary>
+    public static unsafe ref readonly char GetPinnableStringReference(this string? str)
+        => ref Utf16StringMarshaller.GetPinnableReference(str);
+
+    /// <summary>
+    /// Get the current pointer of the string characters.
     /// </summary>
     /// <param name="str">A string to get its pointer from.</param>
     /// <returns>A pinned pointer of the string.</returns>
     /// <safety>
     /// This method gets a direct pointer to the current string characters and the pointer might be invalid
     /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
-    /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
-    /// <see langword="fixed"/> scope if your method is long-lived.
+    /// Please consider using <seealso cref="GetPinnableStringReference"/> and use it within <see langword="fixed"/> scope
+    /// if your method is long-lived.
     /// </safety>
-    public static unsafe char* GetPinnableStringPointer(this string? str)
+    public static unsafe char* GetStringPointer(this string? str)
         => (char*)Unsafe.AsPointer(in Utf16StringMarshaller.GetPinnableReference(str));
 
     /// <summary>
-    /// Get pinnable pointer of the string.
+    /// Get the current pointer of the string characters.
     /// </summary>
     /// <param name="str">A string to get its pointer from.</param>
     /// <returns>A pinned pointer of the string.</returns>
@@ -275,11 +283,11 @@ public static partial class Mem
     /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
     /// <see langword="fixed"/> scope if your method is long-lived.
     /// </safety>
-    public static unsafe nint GetPinnableStringPointerSafe(this string? str)
-        => (nint)str.GetPinnableStringPointer();
+    public static unsafe nint GetStringPointerSafe(this string? str)
+        => (nint)str.GetStringPointer();
 
     /// <summary>
-    /// Get pinnable pointer of the string and its length.
+    /// Get the current pointer of the string characters.
     /// </summary>
     /// <param name="str">A string to get its pointer from.</param>
     /// <param name="stringP">A pinned pointer of the string.</param>
@@ -290,9 +298,9 @@ public static partial class Mem
     /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
     /// <see langword="fixed"/> scope if your method is long-lived.
     /// </safety>
-    public static unsafe void GetPinnableStringPointerAndLength(this string? str, out nint stringP, out int length)
+    public static unsafe void GetStringPointerAndLength(this string? str, out nint stringP, out int length)
     {
-        stringP = str.GetPinnableStringPointerSafe();
+        stringP = str.GetStringPointerSafe();
         length  = str?.Length ?? 0;
     }
 

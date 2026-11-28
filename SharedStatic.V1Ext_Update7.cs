@@ -41,17 +41,17 @@ public partial class SharedStaticV1Ext<T>
 
     /// <inheritdoc cref="SharedStaticV1Ext.CurrentPluginPath"/>
     private static void GetCurrentPluginPath(out nint pathP, out int length)
-        => CurrentPluginPath.GetPinnableStringPointerAndLength(out pathP, out length);
+        => CurrentPluginPath.GetStringPointerAndLength(out pathP, out length);
 
     /// <inheritdoc cref="SharedStaticV1Ext.CurrentPluginDirectory"/>
     private static void GetCurrentPluginDirectory(out nint pathP, out int length)
-        => CurrentPluginDirectory.GetPinnableStringPointerAndLength(out pathP, out length);
+        => CurrentPluginDirectory.GetStringPointerAndLength(out pathP, out length);
 
     /// <inheritdoc cref="SharedStaticV1Ext.CurrentLoaderPath"/>
     private static void GetCurrentLoaderPath(out nint pathP, out int length)
-        => CurrentLoaderPath.GetPinnableStringPointerAndLength(out pathP, out length);
+        => CurrentLoaderPath.GetStringPointerAndLength(out pathP, out length);
 
     /// <inheritdoc cref="SharedStaticV1Ext.CurrentLoaderDirectory"/>
     private static void GetCurrentLoaderDirectory(out nint pathP, out int length)
-        => CurrentLoaderDirectory.GetPinnableStringPointerAndLength(out pathP, out length);
+        => CurrentLoaderDirectory.GetStringPointerAndLength(out pathP, out length);
 }

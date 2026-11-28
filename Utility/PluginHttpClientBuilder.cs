@@ -359,46 +359,48 @@ public class PluginHttpClientBuilder
 
         char[] dnsResolverWriteBuffer  = DnsResolverWriteBufferPool.Rent(ExDnsResolverWriteBufferLen);
         char*  dnsResolverWriteBufferP = (char*)Marshal.UnsafeAddrOfPinnedArrayElement(dnsResolverWriteBuffer, 0);
-        char*  hostPAlloc              = host.GetPinnableStringPointer();
 
         try
         {
-            // Call the callback from main application to write the IP address into the buffer.
-            int ipAddressWrittenCount = 0;
-            SharedStatic.InstanceDnsResolverCallback(hostPAlloc, dnsResolverWriteBufferP, ExDnsResolverWriteBufferLen, &ipAddressWrittenCount);
-
-            // SANITY
-            if (ipAddressWrittenCount == 0)
+            fixed (char* hostPAlloc = &host.GetPinnableStringReference())
             {
-                throw new InvalidOperationException("DnsResolverCallback doesn't return any IP addresses!");
-            }
+                // Call the callback from main application to write the IP address into the buffer.
+                int ipAddressWrittenCount = 0;
+                SharedStatic.InstanceDnsResolverCallback(hostPAlloc, dnsResolverWriteBufferP, ExDnsResolverWriteBufferLen, &ipAddressWrittenCount);
 
-            // Now we write the goods >:)
-            ipAddresses = new string[ipAddressWrittenCount];
-            int offset = 0;
-            int index = 0;
-            while (offset < ExDnsResolverWriteBufferLen && index < ipAddressWrittenCount && *(dnsResolverWriteBufferP + offset) != '\0')
-            {
-                // Use SIMD to get the index of null char as its length.
-                char* currentOffset = dnsResolverWriteBufferP + offset;
-                int len = SpanHelpers.IndexOfNullCharacter(currentOffset);
-                if (len < 0)
+                // SANITY
+                if (ipAddressWrittenCount == 0)
                 {
-                    break;
+                    throw new InvalidOperationException("DnsResolverCallback doesn't return any IP addresses!");
                 }
 
-                ReadOnlySpan<char> currentCharEntry = new(currentOffset, len);
-                ipAddresses[index++] = new string(currentCharEntry);
+                // Now we write the goods >:)
+                ipAddresses = new string[ipAddressWrittenCount];
+                int offset = 0;
+                int index  = 0;
+                while (offset < ExDnsResolverWriteBufferLen && index < ipAddressWrittenCount && *(dnsResolverWriteBufferP + offset) != '\0')
+                {
+                    // Use SIMD to get the index of null char as its length.
+                    char* currentOffset = dnsResolverWriteBufferP + offset;
+                    int   len           = SpanHelpers.IndexOfNullCharacter(currentOffset);
+                    if (len < 0)
+                    {
+                        break;
+                    }
 
-                // Advance to the next entry
-                offset += len + 1;
-            }
+                    ReadOnlySpan<char> currentCharEntry = new(currentOffset, len);
+                    ipAddresses[index++] = new string(currentCharEntry);
 
-            // SAFETY CHECK:
-            // If the processed string is less than what it reports by the main application, resize the ipAddresses array.
-            if (index < ipAddressWrittenCount)
-            {
-                Array.Resize(ref ipAddresses, index);
+                    // Advance to the next entry
+                    offset += len + 1;
+                }
+
+                // SAFETY CHECK:
+                // If the processed string is less than what it reports by the main application, resize the ipAddresses array.
+                if (index < ipAddressWrittenCount)
+                {
+                    Array.Resize(ref ipAddresses, index);
+                }
             }
         }
         finally
@@ -441,24 +443,26 @@ public class PluginHttpClientBuilder
             }
 
             // Get the pointer of the string to pass it into the callback, then get the pointer of the cancel callback.
-            char* hostP           = host.GetPinnableStringPointer();
             void* cancelCallbackP = null;
-            nint  asyncResultP    = SharedStatic.InstanceDnsResolverCallbackAsync(hostP, host.Length, &cancelCallbackP);
-
-            // SANITY: Throw if both pointer to ComAsyncResult and cancel callback are null.
-            if (asyncResultP == 0)
+            fixed (char* hostP = &host.GetPinnableStringReference())
             {
-                throw new NullReferenceException("Async resolve callback returns a null pointer!");
-            }
+                nint asyncResultP = SharedStatic.InstanceDnsResolverCallbackAsync(hostP, host.Length, &cancelCallbackP);
 
-            if (cancelCallbackP == null)
-            {
-                throw new NullReferenceException("Async resolve cancellation trigger callback returns a null pointer!");
-            }
+                // SANITY: Throw if both pointer to ComAsyncResult and cancel callback are null.
+                if (asyncResultP == 0)
+                {
+                    throw new NullReferenceException("Async resolve callback returns a null pointer!");
+                }
 
-            // Convert the cancel callback pointer into an actual callback.
-            cancelTriggerCallback = Marshal.GetDelegateForFunctionPointer<VoidCallback>((nint)cancelCallbackP);
-            return asyncResultP;
+                if (cancelCallbackP == null)
+                {
+                    throw new NullReferenceException("Async resolve cancellation trigger callback returns a null pointer!");
+                }
+
+                // Convert the cancel callback pointer into an actual callback.
+                cancelTriggerCallback = Marshal.GetDelegateForFunctionPointer<VoidCallback>((nint)cancelCallbackP);
+                return asyncResultP;
+            }
         }
     }
 
