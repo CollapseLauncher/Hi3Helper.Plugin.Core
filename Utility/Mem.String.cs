@@ -255,6 +255,12 @@ public static partial class Mem
     /// </summary>
     /// <param name="str">A string to get its pointer from.</param>
     /// <returns>A pinned pointer of the string.</returns>
+    /// <safety>
+    /// This method gets a direct pointer to the current string characters and the pointer might be invalid
+    /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
+    /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
+    /// <see langword="fixed"/> scope if your method is long-lived.
+    /// </safety>
     public static unsafe char* GetPinnableStringPointer(this string? str)
         => (char*)Unsafe.AsPointer(in Utf16StringMarshaller.GetPinnableReference(str));
 
@@ -263,6 +269,12 @@ public static partial class Mem
     /// </summary>
     /// <param name="str">A string to get its pointer from.</param>
     /// <returns>A pinned pointer of the string.</returns>
+    /// <safety>
+    /// This method gets a direct pointer to the current string characters and the pointer might be invalid
+    /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
+    /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
+    /// <see langword="fixed"/> scope if your method is long-lived.
+    /// </safety>
     public static unsafe nint GetPinnableStringPointerSafe(this string? str)
         => (nint)str.GetPinnableStringPointer();
 
@@ -272,6 +284,12 @@ public static partial class Mem
     /// <param name="str">A string to get its pointer from.</param>
     /// <param name="stringP">A pinned pointer of the string.</param>
     /// <param name="length">The length of the string.</param>
+    /// <safety>
+    /// This method gets a direct pointer to the current string characters and the pointer might be invalid
+    /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
+    /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
+    /// <see langword="fixed"/> scope if your method is long-lived.
+    /// </safety>
     public static unsafe void GetPinnableStringPointerAndLength(this string? str, out nint stringP, out int length)
     {
         stringP = str.GetPinnableStringPointerSafe();
