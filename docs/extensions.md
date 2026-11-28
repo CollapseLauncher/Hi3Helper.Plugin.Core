@@ -14,7 +14,7 @@ Use the exports class from [Getting Started](getting-started.md#4-register-expor
 | v0.1-update6 | `GetGameSettingsPage`, `SetGameSettingValue`, `ApplyGameSettings` | [Game settings pages](update6.md) |
 | v0.1-update7 | `GetCurrentPluginPath`, `GetCurrentPluginDirectory`, `GetCurrentLoaderPath`, `GetCurrentLoaderDirectory` | [Module paths, async changes, and versioning](update7.md) |
 
-Update7 is proposed in [PR #9](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/pull/9). These guides describe the current source, including implementation limits; they do not imply that every published package or launcher supports every feature.
+These guides describe the current source, including implementation limits; they do not imply that every published package or launcher supports every feature.
 
 ---
 

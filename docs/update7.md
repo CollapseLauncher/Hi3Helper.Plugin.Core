@@ -1,6 +1,6 @@
 # Update7 Migration Guide
 
-This guide describes the **0.1.7.0 / v0.1-update7** implementation present in this checkout and proposed in [PR #9](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/pull/9). The PR is still open at the time of this documentation update. Check the Core version used by your plugin; the examples do not assume these APIs are available in older Core releases.
+This guide describes the **0.1.7.0 / v0.1-update7** implementation. Check the Core version used by your plugin; the examples do not assume these APIs are available in older Core releases.
 
 ---
 
