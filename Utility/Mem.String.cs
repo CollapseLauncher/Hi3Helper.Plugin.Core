@@ -280,8 +280,8 @@ public static partial class Mem
     /// <safety>
     /// This method gets a direct pointer to the current string characters and the pointer might be invalid
     /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
-    /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
-    /// <see langword="fixed"/> scope if your method is long-lived.
+    /// Please consider using <seealso cref="GetPinnableStringReference"/> and use it within <see langword="fixed"/> scope
+    /// if your method is long-lived.
     /// </safety>
     public static unsafe nint GetStringPointerSafe(this string? str)
         => (nint)str.GetStringPointer();
@@ -295,8 +295,8 @@ public static partial class Mem
     /// <safety>
     /// This method gets a direct pointer to the current string characters and the pointer might be invalid
     /// once the GC performs a compaction or moving the actual memory of the underlying string characters.<br/>
-    /// Please consider to use <seealso cref="Utf16StringMarshaller.GetPinnableReference"/> and use it within
-    /// <see langword="fixed"/> scope if your method is long-lived.
+    /// Please consider using <seealso cref="GetPinnableStringReference"/> and use it within <see langword="fixed"/> scope
+    /// if your method is long-lived.
     /// </safety>
     public static unsafe void GetStringPointerAndLength(this string? str, out nint stringP, out int length)
     {
