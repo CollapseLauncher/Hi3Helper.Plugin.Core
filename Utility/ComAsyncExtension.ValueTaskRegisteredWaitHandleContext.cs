@@ -22,12 +22,14 @@ public static partial class ComAsyncExtension
         private readonly nint                  _unmanagedWaitHandleP;
         private readonly EventWaitHandle?      _event;
         private readonly RegisteredWaitHandle? _registeredWaitHandle;
+        private readonly bool                  _expectsResult;
 
         private ManualResetValueTaskSourceCore<T> _core;
 
-        private ValueTaskRegisteredWaitHandleContext(nint asyncResultP)
+        private ValueTaskRegisteredWaitHandleContext(nint asyncResultP, bool expectsResult = false)
         {
             _asyncResultP                        = asyncResultP;
+            _expectsResult                       = expectsResult;
             _unmanagedWaitHandleP                = ComAsyncResult.GetWaitHandle(asyncResultP);
             _core.RunContinuationsAsynchronously = true;
 
@@ -73,11 +75,34 @@ public static partial class ComAsyncExtension
 
         private unsafe void SetResultCallbackCore()
         {
-            var             coreP   = (ManualResetValueTaskSourceCore<T>*)Unsafe.AsPointer(ref _core);
-            ComAsyncResult* resultP = _asyncResultP.AsPointer<ComAsyncResult>();
-            TaskRegisteredWaitHandleContext.SetResultInner(resultP, () => coreP->SetResult(*(T*)resultP->_resultP), coreP->SetException, null);
-            CloseHandles();
+            try
+            {
+                TaskRegisteredWaitHandleContext
+                    .SetResultInner((ComAsyncResult*)_asyncResultP,
+                                    CompleteSuccessfully,
+                                    CompleteException,
+                                    null);
+            }
+            finally
+            {
+                CloseHandles();
+            }
         }
+
+        private unsafe void CompleteSuccessfully()
+        {
+            if (!_expectsResult)
+            {
+                _core.SetResult(default);
+                return;
+            }
+
+            var result = (ComAsyncResult*)_asyncResultP;
+            _core.SetResult(*(T*)result->_resultP);
+        }
+
+        private void CompleteException(Exception exception)
+            => _core.SetException(exception);
 
         /// <summary>
         /// Creates a new <see cref="ValueTask{T}"/> from a pointer of <see cref="ComAsyncResult"/> struct.
@@ -112,7 +137,7 @@ public static partial class ComAsyncExtension
                 }
             }
 
-            ValueTaskRegisteredWaitHandleContext<T> context = new(asyncResultP);
+            ValueTaskRegisteredWaitHandleContext<T> context = new(asyncResultP, true);
             return new ValueTask<T>(context, context._core.Version);
         }
 
