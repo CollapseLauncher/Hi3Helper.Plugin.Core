@@ -99,9 +99,9 @@ internal class Program
         }
         finally
         {
-            FreePlugin(libraryHandle);
             if (nint.Zero != libraryHandle)
             {
+                FreePlugin(libraryHandle);
                 PInvoke.FreeLibrary(libraryHandle);
             }
         }
