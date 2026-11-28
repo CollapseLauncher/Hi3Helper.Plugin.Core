@@ -23,7 +23,7 @@ From a Visual Studio Developer Command Prompt, inspect the exported symbol:
 dumpbin /exports bin\Release\net11.0\win-x64\publish\MyGamePlugin.dll
 ```
 
-The output must include `TryGetApiExport`. Load from `publish`, not the ordinary managed build output. `GetApiExport` is not the entry-point name used by Core's loader helpers.
+The output must include `TryGetApiExport`. Load from `publish`, not the ordinary managed build output.
 
 ## Use the repository harness
 
