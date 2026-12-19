@@ -1,5 +1,4 @@
-﻿using Hi3Helper.Plugin.Core.Management;
-using Hi3Helper.Plugin.Core.Utility;
+﻿using Hi3Helper.Plugin.Core.Utility;
 using Microsoft.Extensions.Logging;
 
 namespace Hi3Helper.Plugin.Core;
