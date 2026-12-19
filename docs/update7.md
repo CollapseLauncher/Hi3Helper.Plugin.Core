@@ -23,7 +23,7 @@ The implementation reads versions from assembly metadata:
 
 | Reported version | Source |
 |------------------|--------|
-| `SharedStatic.LibraryStandardVersion` / `GetPluginStandardVersion` | Core's executing assembly version. This checkout's project declares `0.1.7.0`. |
+| `SharedStatic.LibraryStandardVersion` / `GetPluginStandardVersion` | Core's executing assembly version. This checkout's project declares `0.1.8.0`. |
 | `GetPluginVersion` after `Load<TPlugin>()` | The assembly containing `TPlugin`, via `typeof(TPlugin).Assembly.GetName().Version`. |
 
 Set the plugin's project version:
@@ -108,7 +108,7 @@ Use the properties for normal asset lookup. The low-level imports require Window
 
 `SharedStatic.IsDebug` is public. Its initial value follows Core's `DEBUG` compilation symbol. It is not a check for whether the host is being debugged.
 
-`FreeableObject` provides shared disposal state for Core objects implementing `IFree`. The PR also addresses async exception cleanup, early completion, and COM wrapper lifetime. These changes do not make independent value-type copies of an unmanaged owner safe to dispose separately.
+`FreeableObject` provides shared disposal state for Core objects implementing `IFree`. Update7 also addresses async exception cleanup, early completion, and COM wrapper lifetime. These changes do not make independent value-type copies of an unmanaged owner safe to dispose separately.
 
 ---
 
@@ -120,4 +120,4 @@ Use the properties for normal asset lookup. The low-level imports require Window
 4. Use the managed path properties for plugin-relative assets and handle `null` results.
 5. Test completed and delayed operations, faults, cancellation, nested payload cleanup, and the native DLL in every distributed configuration. See [Validation and troubleshooting](testing.md).
 
-[All extensions](extensions.md) · [Update6](update6.md)
+[All extensions](extensions.md) · [Update6](update6.md) · [Update8](update8.md)

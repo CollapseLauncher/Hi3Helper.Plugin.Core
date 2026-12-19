@@ -159,5 +159,5 @@ The [self-update example](create-plugin.md#7-implementing-plugin-self-update) fo
 
 - [Heaven Burns Red Example](plugin-example-hbr.md) — Seraphim's preset, manifest, media, and runtime implementation.
 - [Creating a Plugin](create-plugin.md) — base classes and complete override signatures.
-- [API Extensions](extensions.md) — plugin hooks for update1 through update7.
+- [API Extensions](extensions.md) — plugin hooks for update1 through update8.
 - [Utilities](utilities.md) — HTTP clients, downloads, throttling, and unmanaged memory.

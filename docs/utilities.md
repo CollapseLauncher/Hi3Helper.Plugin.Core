@@ -128,7 +128,9 @@ finally
 
 ## 3. SpeedLimiterService
 
-`SpeedLimiterService` integrates with the launcher's `RegisterSpeedThrottlerService` export to enforce a per-session download speed cap. The launcher supplies the token-bucket parameters; the plugin calls `AddBytesOrWaitAsync` after each chunk to yield when the budget is exhausted.
+`SpeedLimiterService` integrates with the launcher's `RegisterSpeedThrottlerService` or `RegisterSpeedThrottlerService2` export to enforce a per-session download speed cap. The launcher supplies the token-bucket parameters; the plugin calls `AddBytesOrWaitAsync` after each chunk to yield when the budget is exhausted.
+
+With Update8, `CreateServiceContext` and `FreeServiceContext` use the registered v2 allocator/free callbacks when that pair is supplied. Registration without the pair falls back to v1 context handling. Treat the context as opaque, and keep it within the same service registration until all users have finished. See [Download Speed Throttling v2](update8.md).
 
 ### Usage
 
@@ -174,7 +176,7 @@ async Task DownloadAsync(Stream source, Stream dest, CancellationToken token)
 ```
 
 > [!NOTE]
-> If the launcher has not called `RegisterSpeedThrottlerService`, `AddBytesOrWaitAsync` returns immediately without any delay, so the code works correctly in both throttled and unthrottled environments.
+> If the launcher has not registered a throttle service, `AddBytesOrWaitAsync` returns immediately without any delay, so the code works correctly in both throttled and unthrottled environments.
 >
 > `RetryableCopyToStreamTask` integrates `SpeedLimiterService` natively via `RetryableCopyToStreamTaskOptions.SpeedLimiterServiceContext`.
 

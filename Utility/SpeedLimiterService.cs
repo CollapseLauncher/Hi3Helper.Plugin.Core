@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Threading.Tasks.Sources;
+using Hi3Helper.Plugin.Core.Management;
 
 namespace Hi3Helper.Plugin.Core.Utility;
 
@@ -36,18 +37,25 @@ namespace Hi3Helper.Plugin.Core.Utility;
 /// </remarks>
 public static class SpeedLimiterService
 {
-    internal static unsafe delegate* unmanaged[Cdecl]<nint, long, nint, out nint, int> AddBytesOrWaitAsyncCallback =
-        null;
-
-    internal static unsafe delegate* unmanaged[Cdecl]<ref long, ref long, void> GetSharedThrottleBytesCallback =
-        null;
+    internal static unsafe delegate* unmanaged[Cdecl]<nint, long, nint, out nint, int> AddBytesOrWaitAsyncCallback = null;
+    internal static unsafe delegate* unmanaged[Cdecl]<ref long, ref long, void> GetSharedThrottleBytesCallback = null;
+    internal static unsafe delegate* unmanaged[Cdecl]<nint> AllocContextCallback = null;
+    internal static unsafe delegate* unmanaged[Cdecl]<nint, void> FreeContextCallback = null;
+    internal static GameVersion LibVersion;
 
     /// <summary>
     /// Creates a context to be used for the speed limiter service. This context can be used into multiple instances or threads of your downloader.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>The pointer of the service context.</returns>
     public static unsafe nint CreateServiceContext()
     {
+        // Alloc with Hi3Helper.Throttle's context allocator if ABI version is V2.
+        if (LibVersion >= "2.0.0" &&
+            AllocContextCallback != null)
+        {
+            return AllocContextCallback();
+        }
+
         ThrottleServiceContext* alloc = Mem.Alloc<ThrottleServiceContext>();
         alloc->AvailableTokens = 0;
         alloc->LastTimestamp   = Environment.TickCount64;
@@ -80,9 +88,19 @@ public static class SpeedLimiterService
     /// <summary>
     /// Free the speed limiter service context.
     /// </summary>
-    /// <param name="context"></param>
-    public static void FreeServiceContext(nint context)
-        => context.Free();
+    /// <param name="context">The pointer of the service context.</param>
+    public static unsafe void FreeServiceContext(nint context)
+    {
+        // Free with Hi3Helper.Throttle's context free-er if ABI version is V2.
+        if (LibVersion >= "2.0.0" &&
+            FreeContextCallback != null)
+        {
+            FreeContextCallback(context);
+            return;
+        }
+
+        context.Free();
+    }
 
     /// <summary>
     /// Adds-up counter of the consumed bytes into the service, and await (throttle) if the target speed is already reached.<br/>

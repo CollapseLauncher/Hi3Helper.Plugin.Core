@@ -27,6 +27,8 @@ The package supports .NET 10 and .NET 11 and includes all four Core build varian
 
 Newly published versions can take time to appear in NuGet search. Use the direct package link or explicit version command above while indexing completes.
 
+The `0.1.7` package includes updates 1–7. [Update8](docs/update8.md) requires Core `0.1.8.0` or newer; the project-reference option below includes the implementation in this checkout.
+
 ## Project reference
 
 To build Core from a local checkout, use this reference in your plugin's `.csproj` instead of the package reference:
@@ -49,9 +51,9 @@ Make sure that your code is **as reflection-free** as possible, as the code is e
 # What's Included?
 This Core Library includes various APIs to make the plugin development faster, without needing to implement the entire functions from scratch. Here's a list of what's included currently:
 
-### V1 (v0.1.7.0) Implementation Standard
+### V1 (v0.1.8.0) Implementation Standard
 
-This repository follows the V1 implementation standard (current library version: ``v0.1.7.0``). The standard collects base API contracts, COM interop helpers, marshallers and small utility primitives that plugin authors and the launcher can rely on.
+This repository follows the V1 implementation standard (current library version: ``v0.1.8.0``). The standard collects base API contracts, COM interop helpers, marshallers and small utility primitives that plugin authors and the launcher can rely on.
 
 > [!WARNING] 
 > The API contracts and implementations are still under development, so expect some breaking changes in the future.
@@ -88,6 +90,7 @@ This repository follows the V1 implementation standard (current library version:
     * v0.1-update5 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update5.cs)): ``SetPerFileProgressCallback`` ([guide](docs/update5.md))
     * v0.1-update6 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update6.cs)): ``GetGameSettingsPage``, ``SetGameSettingValue``, ``ApplyGameSettings`` — declarative game settings pages ([guide](docs/advanced.md#6-game-settings-pages))
     * v0.1-update7 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update7.cs)): ``GetCurrentPluginPath``, ``GetCurrentPluginDirectory``, ``GetCurrentLoaderPath``, ``GetCurrentLoaderDirectory`` — plugin and loader locations ([guide](docs/update7.md)).
+    * v0.1-update8 ([source](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/SharedStatic.V1Ext_Update8.cs)): ``RegisterSpeedThrottlerService2`` — download speed throttling v2 with service-owned contexts ([guide](docs/update8.md)).
 
 * COM-API Interfaces/Contracts
   * [``IFree``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/IFree.cs)
@@ -111,7 +114,7 @@ This repository follows the V1 implementation standard (current library version:
   * Memory and String Tools (via: [``Mem``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Mem.cs) and [``Mem.String``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/Mem.String.cs))
   * Pre-configured ``HttpClient`` builder with system proxy, custom DNS resolver, server certificate override and timeout support (via: [``PluginHttpClientBuilder``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/PluginHttpClientBuilder.cs))
   * Retry-able HTTP stream copy helper with configurable retry count and buffer size (via: [``RetryableCopyToStreamTask``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/RetryableCopyToStreamTask.cs) and [``PluginFiles``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/PluginFiles.cs))
-  * Download speed throttling service that integrates with the ``RegisterSpeedThrottlerService`` launcher export (via: [``SpeedLimiterService``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/SpeedLimiterService.cs))
+  * Download speed throttling service that integrates with the ``RegisterSpeedThrottlerService`` and ``RegisterSpeedThrottlerService2`` launcher exports (via: [``SpeedLimiterService``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/SpeedLimiterService.cs))
   * Unmanaged struct for DNS A/AAAA record resolver results shared across the COM boundary (via: [``DnsARecordResult``](https://github.com/CollapseLauncher/Hi3Helper.Plugin.Core/blob/main/Utility/DnsARecordResult.cs))
   * Discord Rich Presence information retrieval via ``SharedStaticV1Ext<T>.GetCurrentDiscordPresenceInfoCore`` ([guide](docs/update2.md))
   * Game launch/wait/kill implementation through ``SharedStaticV1Ext<T>`` hooks ([guide](docs/update1.md))
@@ -133,7 +136,7 @@ Quick-start links:
 - **[Creating a Plugin (full guide)](https://plugin-docs.collapselauncher.com/docs/create-plugin.html)** — in-depth walkthrough covering every interface, async patterns, self-update, and NativeAOT build configurations
 - **[Utilities](docs/utilities.md)** — HTTP clients, downloads, speed limiting, and memory helpers
 - **[Advanced Topics](docs/advanced.md)** — optional plugin integrations
-- **[API Extensions](docs/extensions.md)** — plugin guides for update1 through update7
+- **[API Extensions](docs/extensions.md)** — plugin guides for update1 through update8
 - **[Async Interop](docs/async-interop.md)** — initialization, cancellation, and Task/ValueTask marshalling
 - **[Wuthering Waves Example](docs/plugin-example-wuwa.md)** — plugin implementation walkthrough
 - **[Heaven Burns Red Example](docs/plugin-example-hbr.md)** — Seraphim implementation walkthrough

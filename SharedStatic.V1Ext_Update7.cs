@@ -33,6 +33,17 @@ public partial class SharedStaticV1Ext<T>
 {
     private static unsafe void InitExtension_Update7Exports()
     {
+        /* ----------------------------------------------------------------------
+         * Update 7 Feature Sets
+         * ----------------------------------------------------------------------
+         * This feature sets includes the following feature:
+         *  - Plugin (Producer) and Loader/Launcher (Consumer) Executable Path.
+         *    - GetCurrentPluginPath
+         *    - GetCurrentPluginDirectory
+         *    - GetCurrentLoaderPath
+         *    - GetCurrentLoaderDirectory
+         */
+
         TryRegisterApiExport<GetStringDelegate>("GetCurrentPluginPath", GetCurrentPluginPath);
         TryRegisterApiExport<GetStringDelegate>("GetCurrentPluginDirectory", GetCurrentPluginDirectory);
         TryRegisterApiExport<GetStringDelegate>("GetCurrentLoaderPath", GetCurrentLoaderPath);

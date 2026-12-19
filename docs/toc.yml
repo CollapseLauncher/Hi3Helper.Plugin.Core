@@ -31,6 +31,8 @@
       href: update6.md
     - name: Update7 - Migration and Module Paths
       href: update7.md
+    - name: Update8 - Download Speed Throttling v2
+      href: update8.md
 - name: Async Interop and Cancellation
   href: async-interop.md
 - name: Validation and Troubleshooting

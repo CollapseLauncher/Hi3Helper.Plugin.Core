@@ -20,7 +20,7 @@ Plugin.dll (NativeAOT)
 │   │   │   └── ILauncherApiNews / LauncherApiNewsBase                          (launcher news feed)
 │   │   └── GetPluginSelfUpdater ──► IPluginSelfUpdate / PluginSelfUpdateBase
 │   ├── Core exports                                                            (versions, cleanup, callbacks)
-│   └── Extension exports                                                       (v0.1-update1 through update7)
+│   └── Extension exports                                                       (v0.1-update1 through update8)
 └── DllProcessAttach                                                            (optional NativeDllMain integration)
 ```
 
@@ -43,7 +43,7 @@ Plugin.dll (NativeAOT)
 
 ## API standard versioning
 
-The current API standard version is **v0.1.7**. All plugins must implement at minimum the **v0.1 core** exports. Optional feature sets are versioned as update packages (`v0.1-update1`, `v0.1-update2`, etc.) and are handled automatically by `SharedStaticV1Ext<T>`.
+The current API standard version is **v0.1.8**. All plugins must implement at minimum the **v0.1 core** exports. Optional feature sets are versioned as update packages (`v0.1-update1`, `v0.1-update2`, etc.) and are handled automatically by `SharedStaticV1Ext<T>`.
 
 | Update | Export(s) added | Description |
 |--------|----------------|-------------|
@@ -54,6 +54,7 @@ The current API standard version is **v0.1.7**. All plugins must implement at mi
 | v0.1-update5 | `SetPerFileProgressCallback` | Per-file install/download progress reporting |
 | v0.1-update6 | `GetGameSettingsPage`, `SetGameSettingValue`, `ApplyGameSettings` | Declarative, launcher-rendered game settings pages |
 | v0.1-update7 | `GetCurrentPluginPath`, `GetCurrentPluginDirectory`, `GetCurrentLoaderPath`, `GetCurrentLoaderDirectory` | Plugin and loader locations |
+| v0.1-update8 | `RegisterSpeedThrottlerService2` | Download speed throttling v2 with service-owned contexts |
 
 ## Next steps
 

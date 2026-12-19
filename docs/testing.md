@@ -54,6 +54,7 @@ The harness calls its NativeDllMain check **Hot-Swappable Plugin** (`TryPerformH
 | Manager and installer | Set a path, query versions/states, run supported operations, and check aggregate phase/file/byte progress. Unsupported operations should fail clearly. |
 | Async ABI | Test completed and delayed Task/ValueTask operations, faults, and cancellation. Match both the task family and exact unmanaged result type. |
 | Optional features | Check supported and unsupported hooks, and settings present/absent for each preset. |
+| Throttling | Exercise the v2 service, two-callback v1 fallback, legacy registration, and unavailable-service paths. Balance context allocation/free calls and finish shared-context users before cleanup; see [Update8](update8.md#4-validation). |
 | HTTP | Check redirects/cookies if enabled, actual resolver behavior, and system/custom proxy behavior for the shipped Core version. |
 | Ownership | Keep transferred buffers valid, release plugin-owned arrays and nested entries, and free throttle contexts after all users finish. |
 | Shutdown | Stop background work and release plugin-owned resources without leaving callbacks or operations running. |

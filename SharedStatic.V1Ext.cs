@@ -28,6 +28,7 @@ public partial class SharedStaticV1Ext<T> : SharedStaticV1Ext
         InitExtension_Update5Exports();
         InitExtension_Update6Exports();
         InitExtension_Update7Exports();
+        InitExtension_Update8Exports();
     }
 
     /// <inheritdoc cref="SharedStatic.Load"/>

@@ -2,7 +2,7 @@
 
 The v0.1 core exports provide plugin loading, metadata, logging, and synchronous DNS. Extensions add optional game features to your plugin through `SharedStaticV1Ext<T>`.
 
-Use the exports class from [Getting Started](getting-started.md#4-register-exports-and-expose-the-entry-point): `SharedStaticV1Ext<T>` registers updates 1–7 present in this checkout. `SharedStatic` itself registers the core exports plus update1 CDN discovery and async DNS. The remaining feature implementations belong to the generic extension class, plugin subsystems, or callbacks supplied by the host.
+Use the exports class from [Getting Started](getting-started.md#4-register-exports-and-expose-the-entry-point): `SharedStaticV1Ext<T>` registers updates 1–8 present in this checkout. `SharedStatic` itself registers the core exports plus update1 CDN discovery and async DNS. The remaining feature implementations belong to the generic extension class, plugin subsystems, or callbacks supplied by the host.
 
 | Feature set | Exports | Guide |
 |-------------|---------|-------|
@@ -13,6 +13,7 @@ Use the exports class from [Getting Started](getting-started.md#4-register-expor
 | v0.1-update5 | `SetPerFileProgressCallback` | [Per-file progress](update5.md) |
 | v0.1-update6 | `GetGameSettingsPage`, `SetGameSettingValue`, `ApplyGameSettings` | [Game settings pages](update6.md) |
 | v0.1-update7 | `GetCurrentPluginPath`, `GetCurrentPluginDirectory`, `GetCurrentLoaderPath`, `GetCurrentLoaderDirectory` | [Module paths, async changes, and versioning](update7.md) |
+| v0.1-update8 | `RegisterSpeedThrottlerService2` | [Download speed throttling v2 and context ownership](update8.md) |
 
 These guides describe the current source, including implementation limits; they do not imply that every published package or launcher supports every feature.
 

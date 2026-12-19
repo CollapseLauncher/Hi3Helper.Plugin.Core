@@ -2,6 +2,8 @@
 
 The `v0.1-update4` extension lets your downloader respect the launcher's download speed setting. `SharedStaticV1Ext<T>` registers `RegisterSpeedThrottlerService` automatically; plugin code uses `SpeedLimiterService`.
 
+Update8 adds `RegisterSpeedThrottlerService2` for service-owned context allocation and cleanup. The plugin-facing helper methods remain the same; see [Download Speed Throttling v2](update8.md) for context ownership and compatibility.
+
 No override is required. Create a throttle context, pass the byte count after reading each chunk, and free the context when the operation ends:
 
 ```csharp
