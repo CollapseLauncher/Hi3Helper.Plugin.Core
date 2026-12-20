@@ -52,19 +52,13 @@ public partial class SharedStaticV1Ext<T>
             IPluginPresetConfig presetConfig = ComWrappers.ComInterfaceDispatch.GetInstance<IPluginPresetConfig>((ComWrappers.ComInterfaceDispatch*)presetConfigP);
 #else
             IPluginPresetConfig? presetConfig = ComInterfaceMarshaller<IPluginPresetConfig>.ConvertToManaged(presetConfigP);
+#endif
 
             if (presetConfig == null)
             {
                 return false;
             }
-#endif
-
             DiscordPresenceExtension.DiscordPresenceContext context = new(presetConfig);
-
-            if (presenceInfoP == null)
-            {
-                return false;
-            }
 
             bool isSupported = ThisExtensionExport
                 .GetCurrentDiscordPresenceInfoCore(context,
